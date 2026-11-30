@@ -191,6 +191,7 @@
                   "connectors/target/pubsub",
                   "connectors/target/deltalake",
                   "connectors/target/fabric",
+                  "connectors/target/cloudera",
                   "connectors/target/webhook"
                 ]
               },

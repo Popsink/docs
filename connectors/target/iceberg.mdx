@@ -14,7 +14,7 @@ Every change event becomes a row, so each Iceberg table holds the full **change 
 | **Apache Iceberg** | Table format **v2** (default) or **v3**. v1 is not supported. |
 | **Writer** | Native Rust worker built on iceberg-rust 0.10 |
 | **Catalogs** | Iceberg REST (Apache Polaris, Snowflake Horizon / Open Catalog, Lakekeeper, Nessie, Gravitino, …), AWS Glue, Amazon S3 Tables, SQL catalog (PostgreSQL), Hive Metastore |
-| **Storage** | Amazon S3 and S3-compatible stores (MinIO, Ceph, R2), Azure Data Lake Storage Gen2, Google Cloud Storage |
+| **Storage** | Amazon S3 and S3-compatible stores (MinIO, Ceph, R2, Ozone S3 Gateway), Azure Data Lake Storage Gen2, Google Cloud Storage, HDFS |
 | **Readers** | Any engine that reads Iceberg tables from your catalog: Snowflake, Spark, Databricks, Trino, Athena, DuckDB, … |
 
 ## Key Features
@@ -181,9 +181,13 @@ All catalogs share these fields:
     | Field | Required | Description |
     |---|---|---|
     | **Metastore URI** | Yes | The Thrift address, `host:port` (e.g. `hive-metastore.internal:9083`), without a `thrift://` prefix |
-    | **Warehouse** | Yes | The storage location new tables are created under (e.g. `s3://my-lake/warehouse`) |
+    | **Warehouse** | Yes | The storage location new tables are created under (e.g. `s3://my-lake/warehouse`, `hdfs://<nameservice>/warehouse`) |
+    | **Kerberos** | No | Authenticate to the metastore with SASL/GSSAPI: **Principal**, **Keytab**, optional **krb5.conf** and **Metastore principal** (default `hive/_HOST@<REALM>`) |
+    | **TLS to the metastore** | No | With an optional **CA certificate** |
 
-    A Hive database is one level. The connection test can only check that the metastore is reachable: it does not list its databases.
+    A Hive database is one level. Tables are registered with the Hive storage handler, so Hive and Impala read them, and every commit takes the metastore lock on the table, so other writers can share it safely. With Kerberos, the connection test creates and drops a `popsink_preflight_<random>` table; without it, it only checks that the metastore is reachable.
+
+    For a Cloudera cluster (Kerberos, HDFS or Ozone, Ranger), follow the [Cloudera target](./cloudera) guide.
   </Tab>
 </Tabs>
 
@@ -205,6 +209,7 @@ All catalogs share these fields:
 | | Service principal | **Storage Account Name**, **Tenant ID**, **Client ID**, **Client Secret**. The service principal needs the **Storage Blob Data Contributor** role on the storage account. |
 | **Google Cloud Storage** | Service account key | **Service Account Key (JSON)**, **Project ID** (optional) |
 | | The pod's identity (Workload Identity) | — |
+| **HDFS** (Hive Metastore only) | Kerberos | **Nameservice**, **NameNodes**, **Data transfer protection** (optional). Uses the metastore's principal and keytab by default. See [Cloudera](./cloudera#storage). |
 
 S3 also accepts an optional **S3 Region**, an **S3 Endpoint** for S3-compatible stores, and **Path-style addressing** (needed by most S3-compatible stores).
 
