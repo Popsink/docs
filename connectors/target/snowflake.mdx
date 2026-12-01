@@ -124,7 +124,7 @@ Besides the source columns, every row of the changelog carries:
 |---|---|---|
 | `__op` | `VARCHAR` | `R` read during a snapshot or backfill, `C` created, `U` updated, `D` deleted |
 | `__deleted` | `BOOLEAN` | `TRUE` for a delete. A delete row holds the row's values before it was deleted. |
-| `__source_ts_ms` | `NUMBER` | When the change happened at the source, in epoch milliseconds. `0` for a backfill row. |
+| `__source_ts_ms` | `NUMBER` | When the change happened at the source, in epoch milliseconds. For a backfill row, the time its backfill job started (see below). |
 | `__popsink_ts_ms` | `NUMBER` | When Popsink processed the event, in epoch milliseconds |
 | `__snowflake_ts_ms` | `NUMBER` | When the connector appended the row to Snowflake, in epoch milliseconds |
 | `__partition` / `__offset` | `NUMBER` | Position of the event in Kafka. For a backfill row, an ordering value set by the loader instead (see below). |
@@ -135,6 +135,12 @@ Besides the source columns, every row of the changelog carries:
 These columns are carried into the dynamic table too, except `before_data`: each row of the dynamic table tells you which change produced it and when.
 
 `__partition` and `__offset` only order the changes of a row; do not use them as a row identifier. A backfill row reads the source table directly rather than through Kafka, so its `__offset` is a counter derived from the range the loader read. On an IBM i source it can look like the record's RRN, but it is not one: it drifts after deleted records, follows an index key on large files, and is replaced by a Kafka offset as soon as the row changes.
+
+### Backfill rows and relaunches
+
+A backfill row carries, in `__source_ts_ms`, the time its backfill job started. In the [merge](#how-the-merge-works), it therefore wins over the changes captured before the job started, and loses to the changes captured after.
+
+A backfill remembers, for each source table, the ranges it has already loaded, and a relaunch skips them: once a backfill has completed a table, relaunching it on that table reads nothing, and the table still shows its full row count. Relaunching a backfill therefore does not, on its own, reload the changes missed while capture was stopped. To read such a table again, run the backfill with **Truncate history**: it empties the changelog before reloading, so the change history it held is lost.
 
 ## Data types
 
