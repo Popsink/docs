@@ -1,0 +1,77 @@
+---
+title: "v2026.11.3 26/11/2026"
+---
+
+---
+
+**Description**: Db2 LUW - stream changes without ASN Capture, through the log reader.
+
+### Changes
+
+- Db2 LUW - stream changes without ASN Capture, through the log reader (#6469).
+- Schema fetch - an IBM i start right after creation places every table (#6477).
+- DP front - say Domain, one ellipsis, audit logs on the shared table (#6201).
+- [#6452] Back - Audit team deletions in the activity log (#6471).
+- Smt-rs - New source columns reach Unity Catalog and Iceberg under a mapper (#6387).
+- [#6447] SQL Server source - keep exact decimal amounts on new sources (#6489).
+- Db2 log reader - follows the new primary after an HADR takeover (#6484).
+- SQL Server sources: replicate tables whose column names Avro rejects (#6518).
+- [#6497] BigQuery backfill - load decimals into NUMERIC / BIGNUMERIC tables (#6513).
+- [#6498] Pipelines - refuse source options the connector form refuses (#6508).
+- Audit the cascade team delete when the last member leaves (#6509).
+- DP front - the five tables #6201 moved to pop-data-table-server render again (#6522).
+- Workers - Schema Registry fetch times out and names its failure (#6520).
+- Link check - stop warning on every offset lookup (#6519).
+- SQL Server source - deliver year-1 and year-9999 dates from new sources (#6491).
+- Typography - every front text on the design system's scale (#6383).
+- Parquet target - a worker writing CDC as plain files (1/3) (#6500).
+- Back end - a Parquet target clients can create and launch (#6524).
+- Rust sinks - refuse to boot rather than boot degraded on a registry or broker blip (#6526).
+- Mapper - New source columns reach BigQuery and Kafka targets (#6388).
+- Rust sinks - a Schema Registry blip no longer loses rows (#6529).
+- Update java and quarkus (#6585).
+- Db2 log reader - no silent loss, hang or retry loop in production (#6586).
+- Front - screenshots without the platform: a mock mode on fake data (#6576).
+- Dialogs - one layout, three named widths, confirm colour by risk (#6395).
+- Schema fetch - an edit made during introspection is kept (#6482).
+- Datamodel - an edit during a schema fetch keeps the schema (#6495).
+- Rust sinks - one schema registry read per pod, not per slot (#6532).
+- Subscriptions - Subscribe all skips tables already subscribed to the target (#6517).
+- JDBC targets - bulk refuses a table the hashed engine made (#6590).
+- Drawers - every side panel a design-system component, 600 or wide 1000 (#6398).
+- IBM i source - a source naming no library is refused, not crash-looped (#6610).
+- Db2 LUW log reader - a source users create and edit from the UI (#6606).
+- JDBC targets - a first truncate no longer creates the table (#6629).
+- Backfill - Snowflake loads rows 61 % faster, staged as CSV (#6635).
+- Workers - a failed table change stops on its row, never drops it (#6593).
+- Back - a dead-lettered record is counted, not silent (#6596).
+- Debezium sources - stream changes twice as fast (#6634).
+- Worker - a row a target refuses is counted and reported, not silent (#6602).
+- Postgres target - recasting a delivered column keeps delivering (#6653).
+- Backfill - every slice and run logs where its time goes (#6638).
+- Tlog - a big update spanning two log reads no longer stalls for minutes (#6648).
+- Java workers - native images run as uid 1001, not root (#6637).
+- Tlog - its native image runs as uid 1001, not root (#6663).
+- Backfill - Snowflake loads each slice up to 3.7x faster (#6654).
+- Oracle source - a slow log switch no longer stops the source (#6621).
+- Rust sinks - a target that cannot boot says why instead of reading LIVE (#6622).
+- Scheduler tests - the purge tests no longer fire a third run when they cross a 5-minute slot (#6632).
+- Parquet and Iceberg on GCS - files land under col=value, not %3D (#6643).
+- Colours - every front colour is a theme token, info is primary (#6605).
+- Destructive actions - ask before cancelling, removing, stopping or regenerating (#6608).
+- IBM i loader - backfills read in 8 MB blocks, fewer round trips (#6666).
+- Chart - Kodansu on GCS: Workload Identity, key Secret, metadata egress, Kotatsu (#6574).
+- REST API source - a failed run no longer crash-loops the pod (#6661).
+- Java targets - two spellings of one table write it once (#6665).
+- Sources - a failed start shows its error, never Live (#6667).
+- Snowflake - truncate backfills stop serving removed rows (#6670).
+- CT source - a slow chunk no longer stalls all tables' changes (#6672).
+- Debezium sources - patched classes work again in tests and dev pods (#6671).
+- SQL Server CT source - runs on SQL Server 2012 SP4 (validation pending) (#6677).
+- SQL Server transaction log - history loads through backfills (#6684).
+- Connectors - say on the connector when a restart is waiting (#6689).
+- Notifications - the bell drawer becomes the inbox drawn in Figma (#6695).
+- Add tables + Backfill - say the outcome, wait for the source (#6607).
+- Mongo source - updates read after their delete no longer arrive empty (#6698).
+- SQL Server CT source - a too-large column no longer freezes every table (#6703).
+- Release cut - data-plane 2026.11.26, chart 2026.11.3 (#6716).

@@ -239,6 +239,8 @@
               {
                 "group": "Data Plane",
                 "pages": [
+                  "changelog/data-plane/dp-2026-11-4",
+                  "changelog/data-plane/dp-2026-11-3",
                   "changelog/data-plane/dp-2026-11-2",
                   "changelog/data-plane/dp-2026-11-1",
                   "changelog/data-plane/dp-2026-11-0",
