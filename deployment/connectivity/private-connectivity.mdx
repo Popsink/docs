@@ -206,6 +206,45 @@ user and password stay yours. You can also type the generated name yourself.
 Each host shows its real name, its Gateway and its ports, and says when its
 Gateway is not online.
 
+## TLS on a private host
+
+Your server's certificate is issued for its **real name** (for example
+`erp-db.corp.local`), not for the name Popsink generates. When Popsink checks a
+connector from the connector form (testing the connection, listing tables,
+reading a schema), it connects through the Gateway but verifies the certificate
+against the real name you declared, wherever the client library allows it.
+Popsink never turns verification off silently: where the name cannot be
+checked, the certificate chain still is.
+
+| Connector | Certificate checked by the form |
+| --- | --- |
+| MySQL, MariaDB | Chain and **real name** |
+| SQL Server source | Chain and **real name** |
+| Webhook, Elasticsearch, Iceberg REST catalog, Kafka schema registry | Chain and **real name** |
+| Oracle source | Chain and **Server certificate DN** when you set it; **chain only** when it is empty |
+| MongoDB source | **Chain only**: the driver cannot check another name than the one it dials |
+| Kafka source | **Chain only**, for the same reason |
+| PostgreSQL, Db2, SQL Server target | Unchanged from a public host: the form does not verify these certificates |
+| IBM i, Oracle target, Iceberg Hive metastore | No TLS from the form |
+
+On a private MongoDB, every host of the connection string must be private, and
+`mongodb+srv://` and `loadBalanced` are not supported. Likewise, a Kafka
+source's bootstrap servers, and its schema registry URLs, must be all private
+or all public. On a private Kafka cluster, the form checks the connection and
+lists topics; message preview and the latency view do not reach the brokers.
+
+<Warning>
+**A running connector connects under the generated name.** Its pods, and its
+backfills, reach your server as `<host>.<connection>.tunnel.popsink.io`, so a
+connector that verifies the host name rejects a certificate issued only for
+the real name. Until Popsink verifies the real name there too:
+
+- add the generated name to the certificate's **Subject Alternative Names**,
+  next to the real one: the connection stays fully verified;
+- for Oracle, set **Server certificate DN**: the certificate is matched on its
+  distinguished name, not on a host name.
+</Warning>
+
 ## Statuses
 
 | Status | Meaning |
