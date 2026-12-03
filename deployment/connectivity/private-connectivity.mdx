@@ -228,9 +228,10 @@ checked, the certificate chain still is.
 | IBM i, Oracle target, Iceberg Hive metastore | No TLS from the form |
 
 On a private MongoDB, every host of the connection string must be private, and
-`mongodb+srv://` and `loadBalanced` are not supported. On a private Kafka
-cluster, the form checks the connection and lists topics; message preview and
-the latency view do not reach the brokers.
+`mongodb+srv://` and `loadBalanced` are not supported. Likewise, a Kafka
+source's bootstrap servers, and its schema registry URLs, must be all private
+or all public. On a private Kafka cluster, the form checks the connection and
+lists topics; message preview and the latency view do not reach the brokers.
 
 <Warning>
 **A running connector connects under the generated name.** Its pods, and its
