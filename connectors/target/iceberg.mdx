@@ -1,6 +1,6 @@
 ---
 title: Iceberg Target
-description: Write change events to Apache Iceberg tables registered in the catalog of your choice — REST (Polaris, Snowflake Horizon / Open Catalog…), AWS Glue, Amazon S3 Tables, SQL or Hive Metastore.
+description: Write change events to Apache Iceberg tables registered in the catalog of your choice — REST (Polaris, Snowflake Horizon / Open Catalog, Dremio…), AWS Glue, Amazon S3 Tables, SQL or Hive Metastore.
 ---
 
 The Iceberg Target Connector writes your pipeline data to **Apache Iceberg** tables, registered in the catalog you choose. Tables are visible, queryable and governable as soon as they are written, by any engine that reads that catalog. Apache Iceberg is an open table format for large analytic datasets: ACID transactions, time travel, partition evolution and schema evolution, without disturbing concurrent readers.
@@ -13,9 +13,9 @@ Every change event becomes a row, so each Iceberg table holds the full **change 
 |---|---|
 | **Apache Iceberg** | Table format **v2** (default) or **v3**. v1 is not supported. |
 | **Writer** | Native Rust worker built on iceberg-rust 0.10 |
-| **Catalogs** | Iceberg REST (Apache Polaris, Snowflake Horizon / Open Catalog, Lakekeeper, Nessie, Gravitino, …), AWS Glue, Amazon S3 Tables, SQL catalog (PostgreSQL), Hive Metastore |
+| **Catalogs** | Iceberg REST (Apache Polaris, Snowflake Horizon / Open Catalog, Dremio Open Catalog, Lakekeeper, Nessie, Gravitino, …), AWS Glue, Amazon S3 Tables, SQL catalog (PostgreSQL), Hive Metastore |
 | **Storage** | Amazon S3 and S3-compatible stores (MinIO, Ceph, R2, Ozone S3 Gateway), Azure Data Lake Storage Gen2, Google Cloud Storage, HDFS |
-| **Readers** | Any engine that reads Iceberg tables from your catalog: Snowflake, Spark, Databricks, Trino, Athena, DuckDB, … |
+| **Readers** | Any engine that reads Iceberg tables from your catalog: Snowflake, Spark, Databricks, Trino, Athena, Dremio, DuckDB, … |
 
 ## Key Features
 
@@ -108,6 +108,70 @@ All catalogs share these fields:
     ### Apache Polaris and Snowflake Open Catalog
 
     Polaris and Open Catalog use a principal instead of a user: fill in both the **client ID and secret**, and keep the default scope `PRINCIPAL_ROLE:ALL`. The principal's catalog role needs, on the namespace: `NAMESPACE_READ_PROPERTIES`, `TABLE_CREATE`, `TABLE_LIST`, `TABLE_READ_PROPERTIES`, `TABLE_WRITE_DATA`, `TABLE_WRITE_PROPERTIES` and `TABLE_DROP`, or `CATALOG_MANAGE_CONTENT`.
+
+    ### Dremio Open Catalog
+
+    Dremio's built-in catalog, **Open Catalog** (formerly Dremio Catalog), is based on Apache Polaris and serves the Iceberg REST API. Dremio Cloud and Dremio Software (self-managed, 26.x) expose it at different addresses:
+
+    | Field | Dremio Cloud | Dremio Software |
+    |---|---|---|
+    | **Catalog URI** | `https://catalog.dremio.cloud/api/iceberg` (EU: `https://catalog.eu.dremio.cloud/api/iceberg`) | `http(s)://<dremio>:8181/api/catalog`: the catalog server, not the coordinator's port 9047 |
+    | **Catalog Name** | The Open Catalog's name. A project's default catalog has the **project's name**, not its ID | `default` |
+    | **Namespace** | A folder of the catalog, e.g. `bronze`, or `bronze.crm` for a subfolder | Same |
+    | **Authentication** | OAuth2 | OAuth2 |
+    | **OAuth2 Client ID** | The **service user's** client ID | Same |
+    | **OAuth2 Client Secret** | The service user's OAuth secret | Same |
+    | **OAuth2 Server URI** | `https://login.dremio.cloud/oauth/token` (EU: `https://login.eu.dremio.cloud/oauth/token`) | `http(s)://<dremio>:9047/oauth/token`: the coordinator |
+    | **OAuth2 Scope** | `dremio.all` | `dremio.all` |
+
+    **Authenticate with a service user.** Create a service user in Dremio (**User management → Service users**), then generate an OAuth secret under **Credentials**. The connector exchanges that client ID and secret for an hour-long token, and asks for a new token when it expires. Two settings differ from a plain Polaris principal:
+
+    - The **OAuth2 Server URI** must be set: Dremio issues tokens from its login endpoint (Cloud) or the coordinator (Software), not from the catalog's `/v1/oauth/tokens`.
+    - The scope must be `dremio.all`. The default `PRINCIPAL_ROLE:ALL` is refused.
+
+    A service user's OAuth secret lives 90 to 180 days: renew it, then update the connector's **OAuth2 Client Secret**, before it expires.
+
+    <Warning>Dremio's own Spark and Kafka Connect examples exchange a **personal access token (PAT)** through OAuth2 token exchange (RFC 8693). The connector does not do token exchange. Do not paste a token you exchanged yourself as a **Bearer Token**: it expires within an hour and is never renewed. On Dremio Cloud only, a PAT itself is accepted as a bearer token (**Authentication**: bearer, **Bearer Token**: the PAT). It lives up to 180 days, and the connector fails with an `[auth]` error once it expires, so prefer a service user.</Warning>
+
+    **Dremio Software: open the catalog to external clients.** The catalog server only accepts external clients once external access is enabled in the Helm values. Expose port 8181 to the Popsink data plane, and enable TLS if the traffic leaves your network:
+
+    ```yaml
+    catalog:
+      externalAccess:
+        enabled: true
+        tls:
+          enabled: true
+          secret: <tls-secret>
+    ```
+
+    **Storage credentials.** Keep **Storage Credentials** on **Vended by the catalog, per table** whenever Dremio vends credentials:
+
+    - **Dremio Cloud** always vends them: catalog storage is S3, either Dremio-managed or your own bucket behind an IAM role.
+    - **Dremio Software** vends them when the catalog's storage is configured with **Use credential vending**. On S3, that requires the catalog's IAM role and `sts:AssumeRole`. A store without STS, such as most S3-compatible stores, uses **Use master storage credentials** and vends nothing: give the connector [static storage credentials](#storage-credentials) for the same bucket, container or GCS bucket.
+
+    **Privileges.** Grant the service user, or one of its roles:
+
+    - `USAGE` on the catalog (and, where your edition asks for it, on every folder in the namespace's path).
+    - `CREATE TABLE` and the write privileges on the namespace folder: `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE` (grouped as `WRITE` at catalog level on Dremio Software).
+    - `DROP`, to let the [connection test](#connection-test) drop its `popsink_preflight_<random>` table.
+    - `ALTER` on the parent, only if the connector creates the namespace.
+
+    ```sql
+    GRANT USAGE ON CATALOG <catalog> TO USER "<service user>";
+    GRANT SELECT, CREATE TABLE, INSERT, UPDATE, DELETE, TRUNCATE, DROP
+      ON FOLDER <catalog>.<folder> TO USER "<service user>";
+    ```
+
+    Object names and grammar vary between Dremio editions and versions: check them against your version's `GRANT` reference.
+
+    **Good to know:**
+
+    - **Format version:** Dremio Cloud reads v2 and v3 tables. Dremio Software documents v2 only, so keep the default **Format Version** (v2) there.
+    - **Names:** keep namespaces and table names in lower case, the connector's default, so that Trino and Snowflake read the tables too. Folder names cannot contain `/`, `:`, `[` or `]`.
+    - **Current state:** Dremio reads the history table like any other Iceberg table. Create the [merge view](#creating-the-view-yourself) in Dremio. A Dremio view is stored in the `DremioSQL` dialect, so other engines cannot read it.
+    - **Maintenance:** Dremio Cloud already compacts and vacuums Open Catalog tables. You can turn off Popsink's [maintenance job](#table-maintenance) (`maintenance_enabled: false`) so the two jobs do not compete for commits.
+
+    <Note>This configuration follows Dremio's documentation and has not been validated end to end by Popsink yet. In particular, Dremio does not document `client_credentials` tokens against the catalog endpoint, or the exact minimal grants for an external writer. The [connection test](#connection-test) checks both: an `[auth]` error points to the token endpoint or the scope, and a `[namespace]` error to a missing privilege.</Note>
 
     <Note>Databricks Unity Catalog exposes an Iceberg REST endpoint too, and can be reached with a bearer token, but this path has not been validated yet. To write to Unity Catalog, use the [Unity Catalog (Delta Lake) target](./deltalake).</Note>
   </Tab>
@@ -443,6 +507,22 @@ FROM (
 )
 WHERE _ppsk_rank = 1
   AND __op IS DISTINCT FROM 'd';
+```
+
+```sql Dremio
+CREATE OR REPLACE VIEW my_catalog.bronze.orders_current AS
+SELECT "id", "status", "amount", "__op", "__ts_ms"   -- list your columns: Dremio has no SELECT * EXCEPT
+FROM (
+  SELECT
+    *,
+    ROW_NUMBER() OVER (
+      PARTITION BY "id"
+      ORDER BY "__ts_ms" DESC NULLS LAST, "__kafka_offset" DESC NULLS LAST
+    ) AS _ppsk_rank
+  FROM my_catalog.bronze.orders
+)
+WHERE _ppsk_rank = 1
+  AND "__op" IS DISTINCT FROM 'd';
 ```
 </CodeGroup>
 
