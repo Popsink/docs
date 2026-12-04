@@ -178,6 +178,41 @@ Authentication is set in `client.auth` and applies to every request. An endpoint
 
 <Note>OAuth 2.0 flows that need a user to log in (authorization code with a refresh token) and JWT-signed assertions are not available in the generic REST API source. Use the dedicated connector when one exists (Google Ads, HubSpot, …), or an API key / client-credentials grant if the provider offers one.</Note>
 
+
+### Reading the Popsink API
+
+A REST API source can read your own data plane's API — for example the audit trail, `GET /api/user-logs` — with an organization API key. Use the `oauth2_client_credentials` type: the key goes in `client_secret`, `client_id` can be any value, and Popsink exchanges the key for a 10-minute token and renews it on its own, so a scheduled source keeps running.
+
+```json
+{
+  "client": {
+    "base_url": "https://<your-data-plane-url>/api/",
+    "auth": {
+      "type": "oauth2_client_credentials",
+      "access_token_url": "https://<your-data-plane-url>/api/auth/jwt/login-from-api-key",
+      "client_id": "popsink",
+      "client_secret": "psk_..."
+    }
+  },
+  "resources": [
+    {
+      "name": "user_logs",
+      "endpoint": {
+        "path": "user-logs",
+        "params": { "size": 100 },
+        "data_selector": "items",
+        "paginator": { "type": "page_number", "base_page": 1, "page_param": "page", "total_path": "pages" }
+      }
+    }
+  ]
+}
+```
+
+- Use the data plane's public URL: in-cluster service names are refused.
+- The key keeps every right of its role (`admin` or `user`) on its environments; prefer a `user` key.
+- Each renewal is logged as a `LOGIN` of the key in the audit trail, about one every 9 minutes per running source.
+- Revoking the key stops the source at its next renewal, within 10 minutes.
+
 ## Pagination
 
 Set the paginator once in `client.paginator`, or per endpoint in `endpoint.paginator`. When none is given, the connector tries to detect the scheme from the first response (`"type": "auto"`) — fine for a quick test, but declare it explicitly in production so a change in the API response does not silently stop pagination after the first page.
