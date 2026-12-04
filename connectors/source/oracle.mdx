@@ -22,7 +22,11 @@ The Oracle Source Connector is an advanced tool designed to synchronize Oracle d
 Before deploying the Oracle Source Connector, certain prerequisites must be met to ensure a smooth integration process:
 
 1. **Allowlisting Popsink's IP address**: Ensure that Popsink's egress IP is allowed through the database firewall, so communication between the Oracle database and Popsink is uninterrupted. The per-region addresses are listed in [Egress IP addresses](/deployment/connectivity/egress-ips).
-2. **Database Log Mode Configuration**: The Oracle database Archive Mode should be set to ArchiveLog.
+2. **Database Log Mode Configuration**: The Oracle database Archive Mode should be set to ArchiveLog. The connector reads the online redo log in use, and every earlier change from the archived logs: after each log switch, it reads the previous log from its archived copy in a local archive destination whose status is `VALID`. Keep the archived logs on that destination long enough for the connector to read them, and at least as long as the connector may be stopped. If the archived logs that hold the connector's position are removed, for instance by a backup job that deletes them as soon as they are archived, capture stops at the next log switch and cannot resume from its position. To check the destination the connector will use:
+
+   ```sql
+   SELECT DEST_NAME, STATUS, DESTINATION FROM V$ARCHIVE_DEST_STATUS WHERE TYPE = 'LOCAL' AND STATUS = 'VALID';
+   ```
 3. **Supplemental Logging**: Supplemental Logs should be enable on the source you wish to replicate. This can me done at Database or Table Level :
 
    - At Database Level
