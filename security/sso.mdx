@@ -1,6 +1,6 @@
 ---
 title: "Single sign-on (SSO) and SCIM"
-description: "Sign in to Popsink with your company identity provider over SAML 2.0 or OpenID Connect, and provision users and roles automatically with SCIM: how it works, what to configure on your side, and how users and roles are handled."
+description: "Set up single sign-on with your company identity provider over SAML 2.0 or OpenID Connect from the Popsink console, verify your email domains with a DNS record, and provision users and roles automatically with SCIM."
 sidebarTitle: "Single sign-on & SCIM"
 ---
 
@@ -16,40 +16,62 @@ Popsink supports two protocols:
 | **SAML 2.0** | Microsoft Entra ID (Azure AD), Okta, Google Workspace, JumpCloud, OneLogin, ADFS, Keycloak, and any SAML 2.0 compliant IdP |
 | **OpenID Connect (OIDC)** | Okta, Microsoft Entra ID, Keycloak, Auth0, and any OIDC-compliant provider |
 
+An organization admin sets up SSO from the console, in **Organization →
+Security**. It takes about fifteen minutes on the IdP side, plus the time your
+DNS record takes to propagate.
+
 On top of an SSO connection, you can turn on **SCIM provisioning**. Your IdP
 then creates, updates and deactivates Popsink users for you, and your IdP
 groups set their organization role. See [SCIM provisioning](#scim-provisioning).
 
-<Note>
-SSO is set up **with the Popsink team**. It isn't self-serve yet (see the
-[roadmap](/roadmap)). The IdP side takes about fifteen minutes. We activate the
-connection on our side as soon as we receive your metadata.
-</Note>
-
 ## How it works
 
 Popsink authenticates users through [Clerk](https://clerk.com), our identity
-platform. Each SSO connection is tied to one or more **email domains** that you
-own, for example `acme.com`.
+platform. Your organization has **one** SSO connection, tied to one or more
+**email domains** that you own, for example `acme.com`.
 
 1. A user opens the [Popsink console](https://control-plane.popsink.com) and
    enters their work email, `jane@acme.com`.
-2. Popsink sees that `acme.com` has an SSO connection and redirects the browser
-   to your IdP.
+2. Popsink sees that `acme.com` has an active SSO connection and redirects the
+   browser to your IdP.
 3. The user authenticates there, with MFA if your IdP asks for it.
 4. The IdP sends a signed SAML assertion or OIDC token back to Popsink. The
    user lands in the console, signed in.
 
 This flow is **SP-initiated**: it starts from the Popsink sign-in page. Starting
-from the Popsink tile in your IdP's app portal (**IdP-initiated**) is off by
-default. We can enable it on request.
+from the Popsink tile in your IdP's app portal (**IdP-initiated**) isn't
+supported.
 
 <Warning>
-Once SSO is active for a domain, **every** user with an email on that domain
-must sign in through your IdP. Password and social sign-in stop working for
-those addresses. Existing Popsink accounts are kept and linked to the SSO
-identity by email, with all their organizations and roles.
+Once SSO is active, **every** user with an email on a verified domain must sign
+in through your IdP. Password and social sign-in stop working for those
+addresses. Existing Popsink accounts are kept and linked to the SSO identity by
+email, with all their organizations and roles.
 </Warning>
+
+## Who can set up SSO
+
+Open **Organization → Security** in the console. The **Single sign-on** block
+shows one of these states:
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| *Not set up yet* and a **Set up SSO** button | You are an organization admin and your plan includes SSO | [Set up SSO](#set-up-sso) |
+| *SSO is not part of your plan* and a **Contact sales** button | Your plan doesn't include the **SSO/SCIM add-on** | Contact sales to add it |
+| *Only organization admins manage single sign-on* | You are a member, not an admin | Ask an organization admin |
+| The connection's name and status | A connection already exists | See [Connection status](#connection-status) |
+
+Two conditions are required to create or change a connection:
+
+- **You are an admin of the organization.** Members see the block but can't
+  open the setup.
+- **The organization has the SSO/SCIM add-on** on an active license.
+
+If the add-on is removed or the license expires, an existing connection **keeps
+working**: your members still sign in through your IdP. The connection is then
+**read-only**. Nobody can change, activate or delete it from the console until
+the add-on is back. Contact [support@popsink.com](mailto:support@popsink.com) if
+you need it changed in the meantime.
 
 ## Before you start
 
@@ -57,66 +79,196 @@ Have the following ready:
 
 - **Admin access to your IdP**, so you can create an application (SAML) or an
   app registration / client (OIDC).
-- **The email domains** to route to SSO. You must own them, and Popsink may ask
-  you to prove ownership.
+- **Access to the DNS of each email domain** to route to SSO, or someone who
+  has it. You prove that you own a domain by adding a TXT record to it.
 - **A test user** on one of those domains, assigned to the application. You will
   use it for the first sign-in.
 
 ## Set up SSO
 
+You can leave the setup at any time. The connection waits, **inactive**, and
+coming back to it from **Organization → Security** resumes where you stopped,
+with the values you already saved. Until you activate the connection, your
+members keep signing in as they do today.
+
 <Steps>
-  <Step title="Request an SSO connection">
-    Email [support@popsink.com](mailto:support@popsink.com) with:
+  <Step title="Create the connection">
+    In **Organization → Security**, click **Set up SSO** and fill in:
 
-    - your Popsink organization name,
-    - the email domain(s) to connect,
-    - the protocol (SAML or OIDC) and your identity provider.
+    - **Connection name**: a label for your own use, for example `Acme Okta`.
+    - **Protocol**: **SAML 2.0** or **OpenID Connect**. Choose it with your IdP
+      admin. It can't be changed afterwards: to switch protocol, delete the
+      connection and create a new one.
+    - **Email domains**: every domain your users sign in with, for example
+      `acme.com` and `acme.fr`. Up to 50 domains. Type the bare domain
+      (`acme.com`), without `@` or `https://`.
 
-    We create the connection and reply with the **service provider values** you
-    need in the next step.
+    An organization has one SSO connection. A domain already used by another
+    organization's connection is refused ("Domain already claimed"): see
+    [Troubleshooting](#troubleshooting).
   </Step>
 
-  <Step title="Create the application in your IdP">
-    Create the application with the values we sent. The settings for each
-    protocol are described below: [SAML 2.0](#saml-2-0) or
-    [OpenID Connect](#openid-connect).
+  <Step title="Create the Popsink application in your IdP">
+    The setup page shows the values to copy into your IdP, each with a copy
+    button. They are unique to your connection.
+
+    - **SAML:** the **ACS URL**, the **Entity ID** and the **Popsink metadata
+      URL**. See [SAML 2.0](#saml-2-0) and the steps for your IdP.
+    - **OpenID Connect:** the **redirect URL**. See
+      [OpenID Connect](#openid-connect).
 
     Assign the users or groups who should have access to Popsink to the
     application.
   </Step>
 
-  <Step title="Send us your IdP details">
-    - **SAML:** the **IdP metadata URL**. Alternatively, send the metadata XML
-      file, or the SSO URL, IdP entity ID and signing certificate.
-    - **OIDC:** the **issuer / discovery URL**, the **client ID** and the
-      **client secret**.
+  <Step title="Add your provider's metadata">
+    Paste what your IdP gives you back:
 
-    <Warning>
-    Don't send an OIDC client secret in plain text by email. Ask us for a
-    secure channel, and we will send you a one-time link.
-    </Warning>
+    - **SAML:** your IdP's **metadata URL**, **or** upload its **metadata XML
+      file**. One of the two, not both. Popsink reads the IdP's entity ID,
+      sign-in URL and signing certificate from it.
+    - **OpenID Connect:** the **issuer**, the **client ID** and the **client
+      secret**.
+
+    <Note>
+    The client secret is sent once and never shown again, not even to admins.
+    To change it, enter the issuer, client ID and the new secret together.
+    </Note>
   </Step>
 
-  <Step title="Test and go live">
-    We activate the connection. Then sign in with your test user at the
-    [Popsink console](https://control-plane.popsink.com) by entering its email
-    address. You should reach your IdP and come back signed in.
+  <Step title="Verify your domains">
+    The setup page shows **one TXT record per domain**. Add each one at your
+    DNS provider. See [Verify your domains](#verify-your-domains) for the
+    format and the delays.
+  </Step>
 
-    Once the test succeeds, SSO applies to everyone on the connected domains.
+  <Step title="Check and activate">
+    Click **Check domains**. Each domain shows one of these states:
+
+    | State | Meaning |
+    | --- | --- |
+    | **Waiting for domains** | Not checked yet since you added the record |
+    | **Domain not found** | Popsink looked for the record and didn't find it, or its value doesn't match. See [Domain not found](#domain-not-found) |
+    | **Domains verified** | Every record was found. A verified domain stays verified |
+
+    **Activate** stays disabled until every domain is verified **and** your
+    IdP's details are set. Click it, then sign in with your test user at the
+    [Popsink console](https://control-plane.popsink.com) by entering its email
+    address, in a private browser window. You should reach your IdP and come
+    back signed in.
+
+    **Cancel** leaves the connection inactive: nothing changes for your
+    members.
   </Step>
 </Steps>
+
+<Tip>
+Keep your current admin session open in another window while you test. If the
+test sign-in fails, you can still fix the connection or deactivate it.
+</Tip>
+
+## Verify your domains
+
+Popsink only routes a domain to your IdP once you have proved that you own it.
+For each domain, add a **TXT record** at your DNS provider, with the values
+shown on the setup page:
+
+| Field | Value |
+| --- | --- |
+| Type | `TXT` |
+| Name (host) | `_popsink-sso.<your domain>`, for example `_popsink-sso.acme.com` |
+| Value | `popsink-verify=<token>`, where the token is the 32-character string shown for that domain |
+| TTL | Your provider's default is fine |
+
+Each domain has its own token: copy the record from the domain's tab, not from
+another one. Some DNS providers add the domain to the name for you: in that
+case, enter only `_popsink-sso` as the name.
+
+Then click **Check domains**. Popsink checks every domain that isn't verified
+yet, at once. Checks are manual: Popsink doesn't retry on its own, so come back
+and click again once the record is live. You can check again after 30 seconds.
+
+<Note>
+DNS changes can take up to **48 hours** to propagate, though most providers
+publish a new record within minutes.
+</Note>
+
+Once a domain is verified, it **stays verified**. You can remove the TXT record
+afterwards, but keeping it costs nothing and documents why it is there.
+
+### Domain not found
+
+Popsink queried `_popsink-sso.<domain>` and found no TXT record with the
+expected value. Check the record from your own machine:
+
+```bash
+dig +short TXT _popsink-sso.acme.com
+# or, on Windows:
+nslookup -type=TXT _popsink-sso.acme.com
+```
+
+- **Nothing comes back:** the record isn't published yet, or it was created
+  under the wrong name. A frequent mistake is a doubled domain,
+  `_popsink-sso.acme.com.acme.com`, when the provider appends the domain
+  itself. Check the name, then wait for propagation.
+- **A value comes back, but not `popsink-verify=…`:** the value was mistyped
+  or copied from another domain's tab. Spaces and surrounding quotes don't
+  matter; any other difference does.
+- **The right value comes back:** your DNS has caught up but Popsink checked
+  before. Click **Check domains** again.
+
+If the check itself can't reach your DNS (a timeout or a server failure), the
+domain keeps its previous state. Try again in a moment.
+
+### Adding or removing a domain later
+
+- **A domain added** to a connection starts unverified, even on an active
+  connection. Its users keep signing in with email and password until you
+  verify it.
+- **A domain removed** stops routing to your IdP at once: its users sign in
+  with email and password again.
+- The **last verified domain** of a connection can't be removed. To move to
+  another domain, add the new one, verify it, then remove the old one.
+
+## Connection status
+
+| Status | Meaning |
+| --- | --- |
+| **Setup incomplete** | Your IdP's details aren't set, or a domain isn't verified. Members sign in as before |
+| **Disabled** | Ready but not active, or turned off. Members sign in with email and password |
+| **Active** | Members on verified domains sign in through your IdP |
+
+### Deactivating the connection
+
+Deactivating keeps the connection and its verified domains. Members on those
+domains **sign in with their email and password again**, from their next
+sign-in. You can activate it again at any time, with no new DNS check.
+
+A member who has only ever signed in through SSO has no Popsink password yet.
+They set one with **Forgot password?** on the sign-in page.
+
+### Deleting the connection
+
+Deleting removes the connection and its domains from Popsink. Members keep their
+account, their organizations and their roles, and sign in with email and
+password, as after a deactivation. To set SSO up again later, you start over,
+DNS verification included.
+
+You can't delete a connection while [SCIM](#scim-provisioning) manages some of
+your members. Turn SCIM off first.
 
 ## SAML 2.0
 
 ### Values to enter in your IdP
 
-We send you these values when we create the connection. They are unique to it.
+The setup page shows these values in step 2. They are unique to your
+connection.
 
 | Popsink value | Also called in your IdP |
 | --- | --- |
-| **Assertion Consumer Service (ACS) URL** | Reply URL, Single sign-on URL, Recipient / Destination URL |
-| **Service Provider Entity ID** | Identifier, Audience URI, SP Entity ID |
-| **SP metadata URL** (optional) | Many IdPs can import it and fill in the two fields above automatically |
+| **ACS URL** (Assertion Consumer Service) | Reply URL, Single sign-on URL, Recipient / Destination URL |
+| **Entity ID** (Service Provider) | Identifier, Audience URI, SP Entity ID |
+| **Popsink metadata URL** (optional) | Many IdPs can import it and fill in the two fields above automatically |
 
 Use these settings for the rest of the application:
 
@@ -140,45 +292,48 @@ address used to invite them into Popsink.
 
 If your IdP already sends standard claim names, you don't need to rename them.
 For example, Entra ID sends
-`http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress`. Tell us
-which names you use and we will map them on our side.
+`http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress`.
 
 <Tabs>
+  <Tab title="Okta">
+    1. In the Okta admin console, go to **Applications → Create App
+       Integration** and choose **SAML 2.0**.
+    2. Set **Single sign-on URL** to the Popsink **ACS URL** and **Audience URI
+       (SP Entity ID)** to the Popsink **Entity ID**.
+    3. Set **Name ID format** to `EmailAddress` and **Application username** to
+       `Email`.
+    4. Under **Attribute Statements**, add `mail` → `user.email`, `firstName` →
+       `user.firstName` and `lastName` → `user.lastName`.
+    5. Finish, then assign the users or groups under **Assignments**.
+    6. On the **Sign On** tab, copy the **Metadata URL** and paste it in step 3
+       of the Popsink setup.
+  </Tab>
   <Tab title="Microsoft Entra ID">
     1. In **Entra ID → Enterprise applications**, click **New application →
        Create your own application** and choose *Integrate any other
        application you don't find in the gallery (Non-gallery)*.
     2. Open **Single sign-on → SAML**.
     3. In **Basic SAML Configuration**, set **Identifier (Entity ID)** to the
-       Popsink SP Entity ID and **Reply URL** to the Popsink ACS URL.
+       Popsink **Entity ID** and **Reply URL** to the Popsink **ACS URL**.
+       Alternatively, click **Upload metadata file** with the file served at
+       the Popsink metadata URL.
     4. Under **Attributes & Claims**, make sure the *Unique User Identifier
        (Name ID)* is `user.mail` or `user.userprincipalname`, whichever holds
        the user's real email address.
     5. Under **Users and groups**, assign the users or groups who should have
        access.
-    6. Copy the **App Federation Metadata Url** from the **SAML Certificates**
-       section and send it to us.
-  </Tab>
-  <Tab title="Okta">
-    1. In the Okta admin console, go to **Applications → Create App
-       Integration** and choose **SAML 2.0**.
-    2. Set **Single sign-on URL** to the Popsink ACS URL and **Audience URI (SP
-       Entity ID)** to the Popsink SP Entity ID.
-    3. Set **Name ID format** to `EmailAddress` and **Application username** to
-       `Email`.
-    4. Under **Attribute Statements**, add `mail` → `user.email`, `firstName` →
-       `user.firstName` and `lastName` → `user.lastName`.
-    5. Finish, then assign the users or groups under **Assignments**.
-    6. On the **Sign On** tab, copy the **Metadata URL** and send it to us.
+    6. In the **SAML Certificates** section, copy the **App Federation
+       Metadata Url** and paste it in step 3 of the Popsink setup.
   </Tab>
   <Tab title="Google Workspace">
     1. In the Google Admin console, go to **Apps → Web and mobile apps → Add
        app → Add custom SAML app**.
-    2. On the *Google Identity Provider details* screen, download the
-       **metadata** file. You will send it to us.
-    3. Set **ACS URL** to the Popsink ACS URL and **Entity ID** to the Popsink
-       SP Entity ID. Set **Name ID format** to `EMAIL` and **Name ID** to
-       *Basic Information → Primary email*.
+    2. On the *Google Identity Provider details* screen, click **Download
+       metadata**. Google doesn't publish a metadata URL: upload this XML file
+       in step 3 of the Popsink setup.
+    3. Set **ACS URL** to the Popsink **ACS URL** and **Entity ID** to the
+       Popsink **Entity ID**. Set **Name ID format** to `EMAIL` and **Name ID**
+       to *Basic Information → Primary email*.
     4. Under **Attribute mapping**, map *Primary email* → `mail`, *First name* →
        `firstName` and *Last name* → `lastName`.
     5. Turn the app **ON** for the organizational units or groups that need
@@ -193,15 +348,24 @@ Create an OIDC application of type **web application** that uses the
 
 | Setting | Value |
 | --- | --- |
-| Redirect URI / callback URL | The value we send you when we create the connection |
+| Redirect URI / callback URL | The **redirect URL** shown in step 2 of the Popsink setup |
 | Scopes | `openid`, `email`, `profile` |
 | Client authentication | Client secret |
 
 The ID token must carry a verified `email` claim. `given_name` and
 `family_name` are used when present.
 
-Send us the **issuer URL** (the base of `/.well-known/openid-configuration`),
-the **client ID** and the **client secret**, over a secure channel.
+In step 3 of the Popsink setup, enter:
+
+- **Issuer**: the base URL of your IdP's discovery document. Popsink reads
+  `<issuer>/.well-known/openid-configuration`, so both
+  `https://acme.okta.com` and
+  `https://acme.okta.com/.well-known/openid-configuration` work. For Entra ID,
+  it is `https://login.microsoftonline.com/<tenant id>/v2.0`.
+- **Client ID** and **client secret**: from the application you just created.
+
+If Popsink can't read the discovery document at that address, the setup says
+so: check the issuer in a browser, it must return a JSON document.
 
 ## Users, organizations and roles
 
@@ -244,9 +408,10 @@ manages the Popsink users for you:
 - **IdP groups** set their organization role (`admin` or `user`).
 
 <Note>
-SCIM sits on top of an SSO connection: set up [SSO](#set-up-sso) first. Like
-SSO, SCIM is set up with the Popsink team. Each SCIM connection is linked to
-**one** Popsink organization.
+SCIM sits on top of an SSO connection: set up [SSO](#set-up-sso) first. SCIM
+is included in the SSO/SCIM add-on, but it isn't self-serve yet: it is turned on
+with the Popsink team. Each SCIM connection is linked to **one** Popsink
+organization.
 </Note>
 
 ### Supported identity providers
@@ -404,8 +569,9 @@ token to the data plane. SSO covers self-hosted data planes as well, with no
 extra configuration on the IdP side.
 
 For the redirect to come back, Popsink must allowlist the **URL of your data
-plane**, for example `https://popsink.internal.acme.com`. Include it in your SSO
-request, or send it when you register a new deployment.
+plane**, for example `https://popsink.internal.acme.com`. Send it to
+[support@popsink.com](mailto:support@popsink.com) when you register a new
+deployment.
 
 <Tip>
 A data plane reached through an IP address or a `kubectl port-forward` can't
@@ -419,22 +585,56 @@ for the full flow and the break-glass local account.
 
 <AccordionGroup>
   <Accordion title="I'm asked for a password instead of being redirected to my IdP">
-    The connection isn't active for your email domain yet, or you typed an
-    address on a different domain (a subsidiary domain, an alias). Tell us
-    every domain your users sign in with.
+    The connection isn't **Active**, or your email is on a domain that isn't
+    verified on it: a subsidiary domain, an alias, or a domain added after
+    activation. Check the connection's status and domains in **Organization →
+    Security**, and add and verify every domain your users sign in with.
+  </Accordion>
+
+  <Accordion title="&quot;Domain already claimed&quot; when I create the connection">
+    Another Popsink organization has already verified this domain for its own
+    SSO connection. A domain can route to one connection only, and the first
+    organization to verify it gets it. If the domain is yours, contact
+    [support@popsink.com](mailto:support@popsink.com).
+  </Accordion>
+
+  <Accordion title="A domain shows &quot;Domain not found&quot;">
+    The TXT record is missing, published under the wrong name, or has the wrong
+    value. See [Domain not found](#domain-not-found).
+  </Accordion>
+
+  <Accordion title="Activate stays disabled">
+    Every domain must be verified **and** your IdP's details must be set: the
+    metadata URL or XML for SAML, or the issuer, client ID and client secret
+    for OpenID Connect. Click **Check domains** again once your records are
+    published.
+  </Accordion>
+
+  <Accordion title="&quot;The identity provider's metadata could not be read&quot;">
+    Popsink couldn't download or parse your SAML metadata. Open the metadata
+    URL in a browser: it must return an XML document without asking you to
+    sign in. If your IdP only serves it behind a login, download the XML file
+    and upload it instead.
   </Accordion>
 
   <Accordion title="My IdP shows an error before sending me back">
-    The ACS URL / Reply URL or the Entity ID doesn't exactly match the values we
-    sent you. Check for trailing slashes or `http` instead of `https`. Also check
-    that your user is assigned to the application.
+    The ACS URL / Reply URL or the Entity ID doesn't exactly match the values
+    shown in the Popsink setup. Use the copy buttons, and check for trailing
+    slashes or `http` instead of `https`. Also check that your user is assigned
+    to the application.
   </Accordion>
 
   <Accordion title="I'm back on Popsink but sign-in fails">
     Most often, the assertion carries no email or the wrong one, for example a
     UPN that isn't a real mailbox. Check the Name ID and the `mail` attribute.
-    Also check that your IdP's signing certificate hasn't been rotated since you
-    sent us the metadata. If it has, send us the new metadata.
+    Also check that your IdP's signing certificate hasn't been rotated since
+    you added its metadata. If it has, give the new metadata to the connection.
+  </Accordion>
+
+  <Accordion title="I locked myself out with a broken connection">
+    Sign in with an account on a domain that isn't routed to SSO, or ask
+    another organization admin to deactivate the connection. If no admin can
+    sign in, contact [support@popsink.com](mailto:support@popsink.com).
   </Accordion>
 
   <Accordion title="I'm signed in but I don't see my organization">
@@ -460,9 +660,9 @@ for the full flow and the break-glass local account.
   </Accordion>
 
   <Accordion title="Our IdP signing certificate is about to expire">
-    Send us the new metadata before the old certificate expires. If your IdP
-    lets you publish both certificates for a while, do it, so that sign-in
-    keeps working during the switch.
+    Give the connection your new metadata before the old certificate expires.
+    If your IdP lets you publish both certificates for a while, do it, so that
+    sign-in keeps working during the switch.
   </Accordion>
 </AccordionGroup>
 
