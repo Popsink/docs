@@ -1,0 +1,172 @@
+---
+title: Amazon Redshift Target
+sidebarTitle: Redshift
+description: Write Popsink subscriptions into Amazon Redshift tables, provisioned or Serverless, with inserts, updates and deletes applied in micro-batches loaded through Amazon S3.
+---
+
+The Amazon Redshift Target Connector writes the records of your Popsink subscriptions into Redshift tables, applying every insert, update and delete.
+
+Redshift is built for bulk loads, not for row-by-row writes: every commit is serialized across the cluster, and statements sent one row at a time all go through the leader node. The connector therefore works in **micro-batches**. It writes each batch as Parquet files to an Amazon S3 bucket you own, loads them with `COPY` into a staging table, then applies them to the target table with `MERGE`, in one transaction per batch.
+
+## Compatible versions
+
+| | |
+|---|---|
+| **Amazon Redshift** | Provisioned clusters on RA3 nodes, and Redshift Serverless |
+| **Engine** | Cluster version 1.0.56754 or later (`MERGE` support) |
+| **Staging** | An Amazon S3 bucket in the **same AWS region** as the cluster or workgroup |
+| **Driver** | Amazon Redshift JDBC driver 2.1 |
+
+<Note>DC2 clusters are not supported. Redshift Spectrum tables, datashares (consumer side) and zero-ETL integration databases are read-only and cannot be used as a target.</Note>
+
+## Prerequisites
+
+### Network
+
+Popsink must reach the cluster or the workgroup endpoint on port `5439` (default), and the S3 bucket over HTTPS. For a cluster that is not publicly accessible, use [private connectivity](/deployment/connectivity/private-connectivity), an [SSH tunnel](/deployment/connectivity/tunnels), or a self-hosted data plane in the same VPC. Fixed [egress IPs](/deployment/connectivity/egress-ips) can be allow-listed in the cluster's security group.
+
+### Database user
+
+A database user that owns the target schema, or holds these privileges on it:
+
+```sql
+CREATE SCHEMA IF NOT EXISTS <schema>;
+
+GRANT USAGE, CREATE ON SCHEMA <schema> TO <user>;
+GRANT TEMP ON DATABASE <database> TO <user>;
+```
+
+`TEMP` is needed for the staging table each batch is loaded into. Tables created by Popsink are owned by this user. For a table that already exists, the user also needs `SELECT, INSERT, UPDATE, DELETE` on it, and `ALTER` if schema evolution is on.
+
+### S3 staging bucket
+
+Popsink writes each batch under a prefix of a bucket you own and deletes the files once the batch is committed. Two identities are involved:
+
+1. **Popsink writes the files.** Its identity needs, on the prefix:
+
+   ```json
+   {
+     "Effect": "Allow",
+     "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+     "Resource": "arn:aws:s3:::<bucket>/<prefix>/*"
+   },
+   {
+     "Effect": "Allow",
+     "Action": "s3:ListBucket",
+     "Resource": "arn:aws:s3:::<bucket>",
+     "Condition": { "StringLike": { "s3:prefix": "<prefix>/*" } }
+   }
+   ```
+
+   On Popsink SaaS, grant these to the role Popsink assumes (shown in the form, with its external ID). On a self-hosted data plane, grant them to the data plane's own role (IRSA or instance profile), or give an access key.
+
+2. **Redshift reads the files.** An IAM role **associated with the cluster or the workgroup** needs `s3:GetObject` and `s3:ListBucket` on the same prefix. Its ARN goes into the **COPY IAM role** field.
+
+<Tip>Add an S3 lifecycle rule that expires objects under the prefix after a day. Files are deleted after each commit, but a batch interrupted by a restart can leave files behind.</Tip>
+
+The credential check opens a connection, creates and drops a temporary table, writes, reads and deletes a test file under the prefix, and runs a `COPY` of that file with the role. It names the missing privilege or policy when a step fails.
+
+## Configuration
+
+| Field | Required | Description |
+|---|---|---|
+| **Endpoint** | Yes | Cluster or workgroup endpoint, without the port and database (e.g. `<cluster>.<id>.<region>.redshift.amazonaws.com`) |
+| **Port** | Yes | TCP port (default `5439`) |
+| **Database** | Yes | Database the tables are written into |
+| **Schema** | Yes | Schema the tables are created in |
+| **Authentication** | Yes | `Password`, or `IAM` (temporary database credentials) |
+| **Username / Password** | With `Password` | Database user with the privileges above |
+| **Database user** | With `IAM` | Database user the temporary credentials are issued for |
+| **S3 bucket** | Yes | Staging bucket, in the cluster's region |
+| **S3 prefix** | No | Prefix under which batch files are written (default `popsink/`) |
+| **COPY IAM role** | Yes | ARN of the role associated with the cluster or workgroup, used by `COPY` |
+| **AWS credentials** | Self-hosted only | Access key and secret, when the data plane has no role of its own |
+| **Flush interval** | No | Maximum time between two batches (default `60` seconds, minimum `30`) |
+| **Encrypt connection** | No (default on) | Require TLS |
+
+With `IAM` authentication, Popsink asks Redshift for temporary credentials (`GetClusterCredentials` for a cluster, `GetCredentials` for a Serverless workgroup) and renews them before they expire. Its identity needs the matching `redshift:` or `redshift-serverless:` permission on the cluster or workgroup.
+
+## How rows are written
+
+- Records are grouped into batches. A batch is flushed when the flush interval elapses or when it reaches its size limit, whichever comes first. **Expect a latency of about one flush interval**: shortening it below a minute multiplies commits, which Redshift serializes across the whole cluster.
+- Each batch is written to S3 as Parquet, loaded with `COPY … FORMAT AS PARQUET` into a temporary staging table, deduplicated to the latest change per key, then applied with `MERGE`: existing keys are updated, new keys inserted, deleted keys removed. The batch commits as one transaction, then its files are deleted.
+- A batch that fails is retried as a whole; the subscription's position only advances after the commit, so no change is lost and none is applied twice.
+- Redshift does not enforce primary keys. Popsink declares the subscription's key as `PRIMARY KEY` (the optimizer uses it) and guarantees uniqueness itself, through the `MERGE` on that key. Do not load the same table from another tool: Redshift would not stop duplicates.
+- Records without a key are identified by a hash of their content, as on the other SQL targets.
+- Tables are created with `DISTSTYLE AUTO` and `SORTKEY AUTO`. You can change them with `ALTER TABLE` afterwards: Popsink does not reset them.
+
+## Data types
+
+Popsink creates each table on its first record. Columns are typed from the Avro schema of the source record, read from the Schema Registry, never from the values. When a subscription applies its column mapping, an explicit **cast** in the mapping takes precedence. An existing table keeps the types it already has.
+
+| Source type (Avro / Debezium) | Redshift type |
+|---|---|
+| `boolean` | `BOOLEAN` |
+| `int` | `INTEGER` |
+| `long` | `BIGINT` |
+| `float` | `REAL` |
+| `double` | `DOUBLE PRECISION` |
+| `string`, `io.debezium.data.Enum` | `VARCHAR(65535)` |
+| `string` in a key column | `VARCHAR(512)` |
+| UUID | `VARCHAR(36)` |
+| `io.debezium.data.Json` | `SUPER` |
+| `bytes`, `io.debezium.data.Bits` | `VARBYTE(1024000)` |
+| `decimal(p, s)` with `p` ≤ 38 | `DECIMAL(p,s)` |
+| `decimal(p, s)` with `p` > 38, `decimal` without precision | `VARCHAR(100)` (exact text) |
+| `date`, `io.debezium.time.Date` | `DATE` |
+| `time-millis`, `time-micros`, `io.debezium.time.Time`, `MicroTime`, `NanoTime` | `TIME` |
+| `timestamp-*`, `local-timestamp-*`, `io.debezium.time.Timestamp`, `MicroTimestamp`, `NanoTimestamp` | `TIMESTAMP` (UTC) |
+| `io.debezium.time.ZonedTimestamp` | `TIMESTAMPTZ` |
+| `array`, `record`, `map` | `SUPER` |
+
+<Warning>Redshift `VARCHAR` lengths are in **bytes**, not characters, and stop at 65,535. A longer value is truncated to the last whole UTF-8 character that fits, and the truncation is counted in the subscription's metrics. Redshift stores microseconds, so nanosecond values are truncated. A decimal wider than 38 digits is kept exactly, as text.</Warning>
+
+### Identifiers
+
+Redshift folds identifiers to lower case unless `enable_case_sensitive_identifier` is on for the user or the database. Popsink reads that setting:
+
+- **Off** (default): table and column names are written in lower case. Two source columns that differ only by case are refused on table creation, with both names in the error.
+- **On**: names keep their case.
+
+Names that are reserved words in Redshift are always quoted.
+
+### Schema evolution
+
+- **New source columns** are added with `ALTER TABLE … ADD COLUMN`.
+- **Wider strings** are applied with `ALTER TABLE … ALTER COLUMN … TYPE VARCHAR(n)`, the only type change Redshift allows in place.
+- **Other type changes** (for example `INTEGER` to `BIGINT`, or a wider decimal) cannot be done in place in Redshift. The subscription stops on that table with the column and both types in the error, instead of skipping data. Rebuild the table, or add a cast in the column mapping.
+- **Dropped source columns** are kept in the table, and stay `NULL` for new rows.
+- With **schema evolution** off on the subscription, any change that needs an `ALTER` stops the subscription.
+
+## Backfill
+
+A backfill loads the initial content of the source tables through the same S3 bucket and role, in larger files, then hands over to change capture without a gap. It does not hold the target table locked: rows are merged as they arrive, so the table stays queryable during the load.
+
+## FAQ
+
+<AccordionGroup>
+  <Accordion title="Why is an S3 bucket required?">
+    Redshift only bulk-loads from S3 (or DynamoDB and EMR). Writing rows through plain `INSERT` statements goes through the leader node and cannot keep up with a change stream. The bucket only holds files for the time of a batch.
+  </Accordion>
+  <Accordion title="How fresh is the data in Redshift?">
+    About one flush interval behind the source, 60 seconds by default. Lowering it shortens the delay, but each batch is a commit, and Redshift serializes commits across the cluster: on a busy cluster, very short intervals slow every other writer down.
+  </Accordion>
+  <Accordion title="Does it work with Redshift Serverless?">
+    Yes. Use the workgroup endpoint, and associate the COPY role with the namespace. Batches keep the workgroup busy while they run, which counts toward its RPU usage.
+  </Accordion>
+  <Accordion title="Can I only read Popsink data from Redshift, without loading it?">
+    Yes: write to the [Iceberg target](./iceberg) with the AWS Glue catalog, and query the tables from Redshift through Spectrum. Nothing is loaded into Redshift, and storage stays in S3.
+  </Accordion>
+</AccordionGroup>
+
+<CardGroup>
+  <Card title="Target data types" href="./data-types">
+    Compare column types across every target.
+  </Card>
+  <Card title="Iceberg Target" href="./iceberg">
+    Keep the data in S3 and query it from Redshift Spectrum.
+  </Card>
+  <Card title="Start a pipeline" href="/quickstart">
+    End-to-end example to validate your configuration.
+  </Card>
+</CardGroup>
