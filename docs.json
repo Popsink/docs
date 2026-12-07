@@ -176,6 +176,7 @@
                   "connectors/target/oracle",
                   "connectors/target/pinecone",
                   "connectors/target/postgres",
+                  "connectors/target/redshift",
                   "connectors/target/snowflake",
                   "connectors/target/mssql",
                   "connectors/target/teradata"
