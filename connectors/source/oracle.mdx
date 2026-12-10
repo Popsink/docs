@@ -10,12 +10,14 @@ The Oracle Source Connector is an advanced tool designed to synchronize Oracle d
 
 | | |
 |---|---|
-| **Oracle Database** | 19c, 21c, 23ai, 26ai |
+| **Oracle Database** | 19c, 21c, 23ai, 26ai — 12c Release 2 (12.2) and 11g Release 2 (11.2) on a best-effort basis |
 | **Capture method** | LogMiner (default), LogMiner unbuffered, or XStream Out — see [Choosing a capture adapter](#choosing-a-capture-adapter) |
 | **Deployments** | Single instance and RAC; multitenant (CDB/PDB) and non-CDB |
 | **Managed services** | Amazon RDS for Oracle, Oracle Base Database Service (OCI) |
 
-<Note>Oracle 12c and 11g are not supported. On 23ai and 26ai, capture is available through LogMiner only — XStream is validated on 19c and 21c.</Note>
+<Note>On 23ai and 26ai, capture is available through LogMiner only — XStream is validated on 19c and 21c.</Note>
+
+<Warning>**Oracle 12.2 and 11.2 are supported on a best-effort basis.** Oracle no longer patches either release, and the capture engine is no longer tested upstream against them. Popsink runs its own test suite against 12.2 (multitenant and non-CDB) and 11.2 (non-CDB) with the LogMiner adapters, but cannot guarantee a fix if an issue is specific to these releases. XStream is not validated on 12.2 or 11.2: use a LogMiner adapter. Oracle 12.1 and earlier releases are not supported.</Warning>
 
 ## **Prerequisites**
 
@@ -92,6 +94,8 @@ GRANT SELECT ON V_$TRANSACTION TO {username} CONTAINER=ALL;
 ```
 
 Replace **`{username}`** with the actual username being used for the connection.
+
+On **Oracle 11.2**, which has neither multitenant nor the `LOGMINING` privilege, drop the `CONTAINER=ALL` clauses, the `SET CONTAINER` grant and the `LOGMINING` grant: `EXECUTE ON DBMS_LOGMNR`, `SELECT ANY TRANSACTION` and the other grants above are enough for LogMiner. The connector also reads each table's definition through `DBMS_METADATA` during the snapshot; if `SELECT DBMS_METADATA.GET_DDL('TABLE', '<table>', '<owner>') FROM DUAL` fails with `ORA-39212`, ask your DBA to reload the metadata stylesheets (`EXEC DBMS_METADATA_UTIL.LOAD_STYLESHEETS;` as `SYS`).
 
 If you selected the XStream adapter, grant the privileges described in [XStream Out configuration](#xstream-out-configuration) instead — the `DBMS_LOGMNR` and `LOGMINING` grants above are not needed.
 
