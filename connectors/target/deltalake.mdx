@@ -153,6 +153,27 @@ GRANT CREATE MATERIALIZED VIEW ON SCHEMA <catalog_name>.<schema_name> TO `<servi
 
 A missing grant only affects the current-state view, which is reported as **degraded**: the changelog keeps being written and no data is lost.
 
+### Adding a SQL warehouse to an existing connector
+
+A connector created without a SQL warehouse writes `<table>_APPEND` and builds no view. To have Popsink build the views:
+
+<Steps>
+  <Step title="Grant the Service Principal access in Databricks">
+    Give it **CAN USE** on the warehouse, the **Databricks SQL access** entitlement, and `CREATE TABLE` on the connector's schema, as described above. A connector that writes to another schema needs the schema grant on that schema too.
+  </Step>
+  <Step title="Open the connector's advanced configuration">
+    In **Targets**, open the connector, then **More actions → Edit → Show advanced configuration**.
+  </Step>
+  <Step title="Set the SQL Warehouse">
+    Pick the warehouse in **SQL Warehouse**, or type its id. Several connectors can use the same warehouse.
+  </Step>
+  <Step title="Test and save">
+    Click **Test credentials**: the test names any missing grant. Then **Save changes**.
+  </Step>
+</Steps>
+
+Popsink then builds `<table>` for every changelog subscription of the connector, including the ones that already existed. Check in Databricks that `<table>` now sits next to `<table>_APPEND` in the schema.
+
 ## Connection Test
 
 **Test** checks, in order: writing and deleting a `popsink-test.txt` blob in the container, the Databricks OAuth token exchange, access to the catalog and schema, the external-table grants, the metastore's External Data Access flag and, if set, the SQL warehouse (permissions, and serverless compute for a materialized view). Each failure names what to fix. The grant and flag checks only fail when the Service Principal can read its own permissions and they are positively missing.
@@ -328,6 +349,7 @@ Before writing anything, the backfill checks that it renders rows exactly as the
 - **Throttling** by Unity Catalog (`429`) is retried with backoff.
 - A table that fails with an error no retry can fix (a schema or value the table cannot take, a MERGE table past the [size limit](#size-limit)) is **quarantined**: its rows are dropped, its Kafka offsets frozen, and the connector shows the **error** state with the reason. Restarting the worker does not clear it: change what the error names first, such as the source schema or the subscription's delivery mode. Other tables keep flowing.
 - A **degraded** subscription still delivers every row: only an object built over the delivery (the current-state view) could not be built or refreshed.
+- **`<table>_APPEND` holds the data but `<table>` does not exist:** the connector has no SQL warehouse, so no view was built. See [Adding a SQL warehouse to an existing connector](#adding-a-sql-warehouse-to-an-existing-connector).
 
 ## Limitations
 
