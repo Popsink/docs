@@ -160,7 +160,9 @@ If the object store's certificate is signed by a **private CA**, Kotatsu must be
 given that CA bundle to trust the endpoint. The chart cannot mount one into
 Kotatsu yet ([data-plane#5028](https://github.com/Popsink/data-plane/issues/5028)):
 keep `kotatsu.enabled: false` behind a private CA until it can.
-</Warning> The bucket must exist before the
+</Warning>
+
+The bucket must exist before the
 install, with versioning and object lock off — see
 [what every backend must provide](/deployment/reference/helm-values#what-every-backend-must-provide).
 
