@@ -64,6 +64,7 @@
                 "group": "Architecture",
                 "pages": [
                   "deployment/architecture/control-data-plane",
+                  "deployment/architecture/components",
                   "deployment/architecture/topology"
                 ]
               },
