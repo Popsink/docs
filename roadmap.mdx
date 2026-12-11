@@ -2,113 +2,32 @@
 title: "Popsink Roadmap"
 ---
 
-This document outlines the upcoming features and strategic initiatives in the Popsink product roadmap. Each milestone contributes to enhancing reliability, scalability, and enterprise readiness for our data integration platform.
+This page sets out where Popsink is heading in 2027. It describes our intentions, not delivery dates.
+
+**Our direction:** real-time CDC that anyone can adopt on their own in minutes, and that any enterprise can rely on without reservation.
+
+last updated : 11/12/2026
 
 ---
 
-last updated : 23/04/2026
+## SaaS: managed by default
 
-## Advanced Configuration Target
-
-**Goal:** Provide fine-grained control over deployment and runtime configurations.
-
-**Key Highlights:**
-
-- Support for per-target resource tuning (memory, concurrency, retries).
-- Environment-specific overrides for staging, QA, and production.
-- Custom configuration templates for advanced users.
-
-**Benefits:**
-
-- Improved performance optimization.
-- Simplified management of complex deployments.
+Popsink should be as easy to buy, deploy and upgrade as any cloud service: clear pricing, purchase through the cloud marketplaces, and a data plane that can run in your own cloud while Popsink operates it.
 
 ---
 
-## Terraform Provider
+## Self-service: no help needed from us
 
-**Goal:** Enable full infrastructure automation for Popsink through Terraform.
-
-**Key Highlights:**
-
-- Manage Popsink resources (connectors, pipelines) as code.
-- Integrate with existing CI/CD pipelines.
-- Version-controlled infrastructure state.
-
-**Benefits:**
-
-- Reproducible environments.
-- Streamlined deployment workflows.
-- Reduced manual configuration.
+Going from sign-up to a first live pipeline should not require talking to anyone. The platform checks a source's prerequisites and tells you how to fix what is missing. Anything you can do in the interface, you can also do through the API, the CLI or Terraform.
 
 ---
 
-## Observability
+## AI: pipelines that explain themselves
 
-**Goal:** Improve insight into system operations and data flows.
-
-**Key Highlights:**
-
-- Enhanced logging with contextual metadata.
-- Metrics export via OpenTelemetry.
-- Real-time health dashboards for pipelines and connectors.
-
-**Benefits:**
-
-- Faster troubleshooting.
-- Proactive performance monitoring.
-- Transparent operational visibility.
+When something breaks, Popsink tells you why and suggests the fix. You describe transformations in plain language, sensitive data is detected automatically, and you can run your pipelines from the AI assistants your team already uses.
 
 ---
 
-## Monitoring
+## Enterprise: trust without compromise
 
-**Goal:** Deliver a unified monitoring experience across the Popsink platform.
-
-**Key Highlights:**
-
-- Built-in alerting and anomaly detection.
-- Integration with external tools (Grafana, Prometheus, Datadog).
-- Historical trend analysis for pipeline performance.
-
-**Benefits:**
-
-- Early detection of issues.
-- Reduced downtime.
-- Improved system reliability.
-
----
-
-## Exactly Once Connectors
-
-**Goal:** Guarantee “exactly-once” message delivery semantics for critical data pipelines.
-
-**Key Highlights:**
-
-- Idempotent processing mechanisms.
-- Transactional delivery and checkpointing.
-- Support for distributed systems and message queues.
-
-**Benefits:**
-
-- Elimination of duplicates and data loss.
-- Strong data integrity guarantees.
-- Compliance with financial and regulated data flows.
-
----
-
-## Hybrid Deployment Self-Serve
-
-**Goal:** Support hybrid and multi-cloud deployments.
-
-**Key Highlights:**
-
-- Ability to run Popsink across cloud and on-premise environments.
-- Secure data processing without leaving customer networks.
-- Seamless coordination between distributed agents.
-
-**Benefits:**
-
-- Flexibility for enterprise architectures.
-- Compliance with data residency requirements.
-- Cost optimization across environments.
+Fine-grained control over access and changes, integration with your existing security tooling, and delivery and completeness guarantees you can verify, not just take on trust.
