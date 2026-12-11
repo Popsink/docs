@@ -8,69 +8,33 @@ A data plane is one Helm release in one namespace. This page lists the pods
 that release runs and the connections between them. Use it to write
 NetworkPolicies, firewall rules or a security architecture document.
 
-The connections to the control plane are described field by field in
+Outside air-gapped installs, the data plane also talks to the Popsink control
+plane. That connection is described field by field in
 [Control plane and data plane](/deployment/architecture/control-data-plane).
-This page only places them on the map.
 
 ## The diagram
 
-```mermaid
-flowchart LR
-    browser(["User's browser"])
+The diagram shows an [air-gapped](/deployment/install/air-gapped) install:
+`deploymentMode: STANDALONE`, images pulled from a registry inside your
+network, and S3-compatible object storage inside your network.
 
-    subgraph ns["Data-plane namespace (one Helm release)"]
-        direction LR
-        ingress["Ingress"]
-        dp["<b>data-plane</b><br/>UI + REST API + background tasks<br/>Deployment · 2 replicas"]
-        workers["<b>Connector workers</b><br/>one Deployment per connector"]
-        jobs["<b>Jobs</b><br/>backfills · Iceberg maintenance"]
-        tansu["<b>Tansu</b><br/>Kafka-compatible broker<br/>Deployment · 3 replicas"]
-        tansuMaint["<b>Tansu maintenance</b><br/>retention / compaction<br/>1 replica, no Service"]
-        kora["<b>Kora</b><br/>schema registry"]
-        kotatsu["<b>Kotatsu</b> (optional)<br/>topic browser"]
-        pg[("<b>PostgreSQL</b><br/>bundled or external")]
-    end
+![Pods of an air-gapped data plane and the connections between them](/images/diagrams/data-plane-pods-airgapped.png)
 
-    k8s["Kubernetes API"]
-    store[("Object storage<br/>S3 · GCS")]
-    cp["Popsink control plane"]
-    ext[("Your sources<br/>and targets")]
+Arrows point from the side that opens the connection, and numbers are TCP
+ports. Solid arrows carry records; dashed arrows carry control traffic and
+metadata. Two flows are left out of the drawing to keep it readable, and are in
+the tables below: workers also call Kora (8080), and backfill Jobs reach your
+sources and targets the same way workers do.
 
-    browser -- "HTTPS 443" --> ingress
-    ingress -- "HTTP 8000" --> dp
-
-    dp -- "5432" --> pg
-    dp -- "Kafka 9092" --> tansu
-    dp -- "HTTP 8080" --> kora
-    dp -- "HTTP 80" --> kotatsu
-    dp -- "HTTPS 443<br/>create workers and jobs, read logs" --> k8s
-    dp -- "HTTPS 443<br/>outbound only" --> cp
-
-    k8s -. "schedules" .-> workers
-    k8s -. "schedules" .-> jobs
-
-    workers -- "Kafka 9092" --> tansu
-    workers -- "HTTP 8080" --> kora
-    workers -- "HTTP 8000<br/>status, metrics" --> dp
-    workers -- "source / target protocol" --> ext
-    jobs -- "source / target protocol" --> ext
-
-    kora -- "5432" --> pg
-    tansu -- "HTTPS 443" --> store
-    tansuMaint -- "HTTPS 443" --> store
-    kotatsu -- "HTTPS 443" --> store
-    kotatsu -- "HTTP 8080" --> kora
-```
-
-Arrows point from the side that opens the connection. Every connection is
-opened from inside the namespace: **nothing outside the cluster calls in,
-except your users' browsers through the ingress.**
+**No connection leaves your network.** Inside it, the only connection that
+comes into the namespace from outside is your users' browsers, through the
+ingress.
 
 ## The pods
 
 | Pod | What it does | Created by | Default |
 | --- | --- | --- | --- |
-| **data-plane** | Serves the web UI and the REST API. Runs the background tasks: worker reconciliation, backfill orchestration, scheduler, metric rollups, alert sweeps, and the control-plane heartbeat. Runs the database migrations at start-up. | Chart (`replicaCount`) | 2 replicas |
+| **data-plane** | Serves the web UI and the REST API. Runs the background tasks: worker reconciliation, backfill orchestration, scheduler, metric rollups, alert sweeps, and, outside `STANDALONE` mode, the control-plane heartbeat. Runs the database migrations at start-up. | Chart (`replicaCount`) | 2 replicas |
 | **Connector workers** | One pod per connector. A source worker reads the source and writes to the broker. A target worker reads the broker and writes to the target. | The data-plane pod, through the Kubernetes API | One per connector |
 | **Jobs** | Short-lived pods: table backfills, and scheduled Iceberg maintenance (CronJobs). | The data-plane pod, through the Kubernetes API | On demand |
 | **Tansu** | The Kafka-compatible broker. It keeps no local data: every topic is stored in object storage. | Chart (`tansu.replicaCount`) | 3 replicas |
@@ -108,12 +72,15 @@ data-plane pod serves on `/`, next to the API on `/api`.
 | From | To | Port | Purpose |
 | --- | --- | --- | --- |
 | data-plane | Kubernetes API | 443 | Create and delete worker Deployments, Jobs, CronJobs and Secrets; read pod status and logs |
-| data-plane | Control plane | 443 | Heartbeat, config sync, usage metrics, login checks. Not in `STANDALONE` mode |
-| Workers | Control plane | 443 | OAuth token refresh, for OAuth connectors only |
 | Workers, Jobs | Your sources and targets | Depends on the system | Read the source, write the target |
-| Tansu, Tansu maintenance, Kotatsu | Object storage | 443 | Topic data |
+| Tansu, Tansu maintenance, Kotatsu | Object storage | 443 (or your endpoint's port) | Topic data |
 | OTel collector | Your observability backend | Depends on the backend | Telemetry export |
-| All pods | Image registry | 443 | Image pulls (done by the kubelet) |
+| Kubelet (every node) | Your internal image registry | 443 | Image pulls, for chart pods and for the workers and Jobs started at runtime |
+
+Outside air-gapped installs (`deploymentMode: SELF_HOSTED`), add one
+flow: the data-plane pod, and the workers of OAuth connectors, open HTTPS (443)
+to the control plane. What crosses it is described in
+[Control plane and data plane](/deployment/architecture/control-data-plane).
 
 The workers are the only pods that reach your source and target systems. If
 you restrict egress per pod, that is where the rules for databases, warehouses
@@ -148,7 +115,7 @@ PostgreSQL come from sub-charts and follow their own `networkPolicy` values.
 <Warning>
 Turning external egress off cuts the connections in the second table above.
 Add each one back through the matching `extraEgress` value first: the control
-plane and the Kubernetes API for the data-plane pod, object storage for Tansu
+Kubernetes API for the data-plane pod (and the control plane outside air-gapped installs), object storage for Tansu
 and Kotatsu, your sources and targets for the workers.
 </Warning>
 
