@@ -1,0 +1,166 @@
+---
+title: "Pods and network flows"
+description: "Every pod the data-plane chart runs, and every connection between them, with ports."
+sidebarTitle: "Pods and network flows"
+---
+
+A data plane is one Helm release in one namespace. This page lists the pods
+that release runs and the connections between them. Use it to write
+NetworkPolicies, firewall rules or a security architecture document.
+
+The connections to the control plane are described field by field in
+[Control plane and data plane](/deployment/architecture/control-data-plane).
+This page only places them on the map.
+
+## The diagram
+
+```mermaid
+flowchart LR
+    browser(["User's browser"])
+
+    subgraph ns["Data-plane namespace (one Helm release)"]
+        direction LR
+        ingress["Ingress"]
+        dp["<b>data-plane</b><br/>UI + REST API + background tasks<br/>Deployment · 2 replicas"]
+        workers["<b>Connector workers</b><br/>one Deployment per connector"]
+        jobs["<b>Jobs</b><br/>backfills · Iceberg maintenance"]
+        tansu["<b>Tansu</b><br/>Kafka-compatible broker<br/>Deployment · 3 replicas"]
+        tansuMaint["<b>Tansu maintenance</b><br/>retention / compaction<br/>1 replica, no Service"]
+        kora["<b>Kora</b><br/>schema registry"]
+        kotatsu["<b>Kotatsu</b> (optional)<br/>topic browser"]
+        pg[("<b>PostgreSQL</b><br/>bundled or external")]
+    end
+
+    k8s["Kubernetes API"]
+    store[("Object storage<br/>S3 · GCS")]
+    cp["Popsink control plane"]
+    ext[("Your sources<br/>and targets")]
+
+    browser -- "HTTPS 443" --> ingress
+    ingress -- "HTTP 8000" --> dp
+
+    dp -- "5432" --> pg
+    dp -- "Kafka 9092" --> tansu
+    dp -- "HTTP 8080" --> kora
+    dp -- "HTTP 80" --> kotatsu
+    dp -- "HTTPS 443<br/>create workers and jobs, read logs" --> k8s
+    dp -- "HTTPS 443<br/>outbound only" --> cp
+
+    k8s -. "schedules" .-> workers
+    k8s -. "schedules" .-> jobs
+
+    workers -- "Kafka 9092" --> tansu
+    workers -- "HTTP 8080" --> kora
+    workers -- "HTTP 8000<br/>status, metrics" --> dp
+    workers -- "source / target protocol" --> ext
+    jobs -- "source / target protocol" --> ext
+
+    kora -- "5432" --> pg
+    tansu -- "HTTPS 443" --> store
+    tansuMaint -- "HTTPS 443" --> store
+    kotatsu -- "HTTPS 443" --> store
+    kotatsu -- "HTTP 8080" --> kora
+```
+
+Arrows point from the side that opens the connection. Every connection is
+opened from inside the namespace: **nothing outside the cluster calls in,
+except your users' browsers through the ingress.**
+
+## The pods
+
+| Pod | What it does | Created by | Default |
+| --- | --- | --- | --- |
+| **data-plane** | Serves the web UI and the REST API. Runs the background tasks: worker reconciliation, backfill orchestration, scheduler, metric rollups, alert sweeps, and the control-plane heartbeat. Runs the database migrations at start-up. | Chart (`replicaCount`) | 2 replicas |
+| **Connector workers** | One pod per connector. A source worker reads the source and writes to the broker. A target worker reads the broker and writes to the target. | The data-plane pod, through the Kubernetes API | One per connector |
+| **Jobs** | Short-lived pods: table backfills, and scheduled Iceberg maintenance (CronJobs). | The data-plane pod, through the Kubernetes API | On demand |
+| **Tansu** | The Kafka-compatible broker. It keeps no local data: every topic is stored in object storage. | Chart (`tansu.replicaCount`) | 3 replicas |
+| **Tansu maintenance** | A single broker that applies retention and compaction. No Service points to it, so no client ever reaches it. | Chart (`tansu.maintenance.enabled`) | 1 replica |
+| **Kora** | The schema registry. Stores every Avro schema in PostgreSQL. | Chart (`kora.enabled`) | 1 replica |
+| **Kotatsu** | Reads topics straight from object storage so the UI can show messages without loading the broker. Not exposed by the ingress: only the data-plane pod calls it. | Chart (`kotatsu.enabled`) | Off |
+| **PostgreSQL** | The data-plane database, and Kora's. Can be replaced by an external database (RDS, Cloud SQL…). | Chart (`postgresql.enabled`) | On |
+| **OTel collector** | Receives traces and metrics from the data-plane pod and the workers, and forwards them to your observability backend. Not shown in the diagram. | Chart (`otelCollector.enabled`) | Off |
+
+<Note>
+The web UI is not a separate pod. It is a set of static files that the
+data-plane pod serves on `/`, next to the API on `/api`.
+</Note>
+
+## The connections
+
+### Inside the namespace
+
+| From | To | Port | Purpose |
+| --- | --- | --- | --- |
+| Ingress controller | data-plane | 8000 (Service port 80) | UI and API |
+| data-plane | PostgreSQL | 5432 | Application state |
+| data-plane | Tansu | 9092 | Topic administration, offsets, lag |
+| data-plane | Kora | 8080 | Schemas |
+| data-plane | Kotatsu | 8080 (Service port 80) | Message browsing in the UI |
+| Workers | Tansu | 9092 | Produce and consume records |
+| Workers | Kora | 8080 | Register and read schemas |
+| Workers | data-plane | 8000 | Status and metrics |
+| Kora | PostgreSQL | 5432 | Schema storage |
+| Kotatsu | Kora | 8080 | Avro decoding |
+| data-plane, workers | OTel collector | 4317 / 4318 | Telemetry (only when enabled) |
+
+### Leaving the namespace
+
+| From | To | Port | Purpose |
+| --- | --- | --- | --- |
+| data-plane | Kubernetes API | 443 | Create and delete worker Deployments, Jobs, CronJobs and Secrets; read pod status and logs |
+| data-plane | Control plane | 443 | Heartbeat, config sync, usage metrics, login checks. Not in `STANDALONE` mode |
+| Workers | Control plane | 443 | OAuth token refresh, for OAuth connectors only |
+| Workers, Jobs | Your sources and targets | Depends on the system | Read the source, write the target |
+| Tansu, Tansu maintenance, Kotatsu | Object storage | 443 | Topic data |
+| OTel collector | Your observability backend | Depends on the backend | Telemetry export |
+| All pods | Image registry | 443 | Image pulls (done by the kubelet) |
+
+The workers are the only pods that reach your source and target systems. If
+you restrict egress per pod, that is where the rules for databases, warehouses
+and SaaS APIs go.
+
+## Restricting the flows with NetworkPolicies
+
+The chart ships one NetworkPolicy per pod type. They are **off by default**.
+Enabling one is not enough to restrict anything: by default it still accepts
+connections from anywhere and allows all egress. Two more values close it:
+
+- the *ingress* switch limits incoming connections to pods of the same
+  namespace (plus any namespace you list in `ingressNSMatchLabels`);
+- the *egress* switch limits outgoing connections to DNS and pods of the same
+  namespace.
+
+| Pod type | Enable with | Restrict ingress | Restrict egress |
+| --- | --- | --- | --- |
+| data-plane | `networkPolicy.enabled` | `networkPolicy.allowExternal: false` | `networkPolicy.allowExternalEgress: false` |
+| Workers | `workerNetworkPolicy.enabled` | `workerNetworkPolicy.allowExternal: false` | `workerNetworkPolicy.allowExternalEgress: false` |
+| Tansu | `tansu.networkPolicy.enabled` | `tansu.networkPolicy.allowExternalClients: false` | `tansu.networkPolicy.allowExternalEgress: false` |
+| Kotatsu | `kotatsu.networkPolicy.enabled` | `kotatsu.networkPolicy.allowExternalClients: false` | `kotatsu.networkPolicy.allowExternalEgress: false` |
+| OTel collector | `otelCollector.networkPolicy.enabled` | `otelCollector.networkPolicy.allowExternalClients: false` | `otelCollector.networkPolicy.allowExternalEgress: false` |
+
+If you restrict ingress on the data-plane pod, list your ingress controller's
+namespace in `networkPolicy.ingressNSMatchLabels`, or the UI becomes
+unreachable.
+
+The Tansu maintenance pod is not selected by the Tansu policy. Kora and
+PostgreSQL come from sub-charts and follow their own `networkPolicy` values.
+
+<Warning>
+Turning external egress off cuts the connections in the second table above.
+Add each one back through the matching `extraEgress` value first: the control
+plane and the Kubernetes API for the data-plane pod, object storage for Tansu
+and Kotatsu, your sources and targets for the workers.
+</Warning>
+
+Every value is described in the [Helm chart reference](/deployment/reference/helm-values).
+
+## Further reading
+
+<CardGroup cols={2}>
+  <Card title="Control plane and data plane" icon="arrows-left-right" href="/deployment/architecture/control-data-plane">
+    What crosses between the two planes, field by field.
+  </Card>
+  <Card title="Kubernetes requirements" icon="list-check" href="/deployment/install/requirements">
+    Cluster, network and storage prerequisites.
+  </Card>
+</CardGroup>
