@@ -493,19 +493,6 @@
                   "changelog/control-plane/cp-2026-02-03",
                   "changelog/control-plane/cp-2026-01-22"
                 ]
-              },
-              {
-                "group": "Legacy App",
-                "pages": [
-                  "changelog/legacy/v3.8",
-                  "changelog/legacy/v3.7",
-                  "changelog/legacy/v3.29",
-                  "changelog/legacy/v3.24",
-                  "changelog/legacy/v3.2302",
-                  "changelog/legacy/v1.84",
-                  "changelog/legacy/v1.83",
-                  "changelog/legacy/v1.78"
-                ]
               }
             ]
           }
