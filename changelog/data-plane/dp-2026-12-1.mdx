@@ -1,0 +1,80 @@
+---
+title: "v2026.12.1 10/12/2026"
+---
+
+---
+
+**Description**: DP front - See a resource's errors in a Monitoring tab.
+
+### Changes
+
+- DP front - See a resource's errors in a Monitoring tab (#6972).
+- [MONO] The domain exceptions package stops re-exporting errors its business areas own (#7050).
+- DP - the live stream shows tables with binary columns again (#7027).
+- Dev pods - one shared package cache instead of a copy per home (#7049).
+- Images - ship the published fixes for critical/high image CVEs (#7061).
+- DS - one editable list for multi-selects, first in three CP pickers (#7026).
+- Kafka-to-mariadb - bulk loads work again on its shipped URL (#7036).
+- JDBC targets - date-times keep their wall clock in any JVM zone (#7067).
+- Dev cluster - observability stack opt-in, ~1.5 GiB back (#7043).
+- Dev observability - cut idle log-collection CPU by tailing only Popsink pods (#7081).
+- IBM i backfill - padded text lands as the stream lands it (#7088).
+- Oracle source - rolled-back multi-row inserts no longer reach the target (#7069).
+- IBM i source - a journal roll no longer gets a range refused (#7116).
+- CP front - admins set up SAML or OIDC SSO in a four-step wizard (#7082).
+- Db2 log reader - only the end of the log resets the read size (#7119).
+- CP - A new organization starts on a 30-day trial, no operator needed (#7092).
+- [ARCH] The infrastructure lifespan no longer imports the admin panel (#7063).
+- Add tables - one datamodel for a table whose topic is sanitised (#6779).
+- DP - Teams can pick MariaDB as a target in the wizard (#7018).
+- UC / ADLS - a rejected service principal says AADSTS in seconds (#7131).
+- Worker - IBM i source times back in the host's own zone (#7135).
+- Db2 log reader - a READ that does not move stops the task instead of duplicating (#7144).
+- Backfill - IBM i loads the record number a mapper copies (#7133).
+- IBM i source - unique-index keys on every release, long names included (#7115).
+- Python sinks - lag, errors and dead-letters scrapeable for alerts (#6993).
+- Rust sinks - stalled or failing sinks become alertable (#6987).
+- Data model page - Retention shows the topic's real window (#7162).
+- BYOK broker check - refuse internal hosts, fail on no ack (#7070).
+- Chart - deploy kora 0.5.1, off the OpenSSL criticals of 0.5.0 (#7108).
+- DP - SaaS tenants block private networks and keep CP sync (#7074).
+- Worker - a SaaS REST source reaches its declared tunnel or VPN (#7111).
+- DLT source - SSRF refusals name the right fix (#7113).
+- [#4431] Monitoring - a backfill's end shows on its source's tab (#6840).
+- IBM i source - snapshot fetches no longer pad VARCHARs (#7172).
+- Db2 log reader - start streaming from a chosen time (#7175).
+- IBM i loaders - read with variable field compression on every block (#7177).
+- Kafka SASL connector - never saved without its password (#7163).
+- Chart - kora 0.6.0, off the remaining image CVEs (#7184).
+- Backend - excluded columns spelled the pre-#4240 way keep their field out again (#7145).
+- Backfill - Db2 LUW tables load their history into Snowflake (#7147).
+- Kafka connectors - an unstartable SASL config says why, OAUTHBEARER/GSSAPI refused (#7179).
+- Sources - MySQL and MongoDB sources can follow every table of their database (#7141).
+- Oracle source - an archive can keep the rows the source deletes (#7211).
+- Oracle source - Oracle 11.2 supported, best effort (#7213).
+- JDBC targets - a refused metrics window no longer freezes counts (#6615).
+- IBM i source - pick tables on an IBM i 7.2 host (#7209).
+- Workers - Python error-table rows reach Monitoring as dlq events (#6860).
+- Rust targets - a row filter they cannot apply stops them, not leaks every row (#7187).
+- Workers - an OOM-looping worker is no longer reported live between kills (#6894).
+- IBM i source - journal reads no longer trigger G1 cycles (#7212).
+- IBM i source - connects through an SSH tunnel (#7223).
+- Monitoring events - subscribable on a connector_events topic (#6848).
+- API - members subscribe to monitoring events of their own teams only (#6973).
+- [MONO] The pipeline payload authorization helper is counted in the pipelines context (#7208).
+- DP - the subscription mapper samples binary columns again (#7041).
+- [FRONT] Table pause/resume dialog: API calls to services, target reading to a composable (#7065).
+- [SEC] A broker address an environment or a broker check names is refused on an internal address (#7075).
+- Kafka CA - existing tenants follow a reset certificate authority (#7072).
+- Env - old-format rows follow the Kafka CA refresh and can be renamed (#7098).
+- Config sync - an env on its own broker keeps it (#7123).
+- Workers - an unapplicable filter stops them instead of leaking (#7139).
+- Rust workers - a flat row's decimal no longer lands NULL beside an after column (#7126).
+- Rust workers - a flat row named like an update no longer gets a fake delete (#7136).
+- Iceberg - no stray delete row for a non-object before image (#7171).
+- DP front - Subscribe to a resource's monitoring events from its tab (#6984).
+- Db2 log reader - a just-altered or just-created table streams (#7237).
+- IBM i → Unity Catalog backfill - newly added tables can load (#7250).
+- [MONO] Two connector helpers are counted in the pipelines context they belong to (#7251).
+- Sources - MySQL and MongoDB sources capture new tables on their own (#7233).
+- Release cut - data-plane 2026.12.10, chart 2026.12.1, control-plane 2026.12.10 (#7257).
