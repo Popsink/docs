@@ -1,0 +1,58 @@
+---
+title: "v2026.12.07 07/12/2026"
+---
+
+---
+
+**Description**: Release cut - data-plane 2026.11.15, chart 0.1.0-alpha.223.
+
+### Changes
+
+- Release cut - data-plane 2026.11.15, chart 0.1.0-alpha.223 (#6175).
+- [FRONT] Two creation pages share one active-organization bootstrap composable (#6200).
+- [TESTS] Google Ads OAuth client: token errors and MCC customer discovery (#6204).
+- [SEMANTIC] Usage-alert evaluation names the unit of its percentages (#6206).
+- Chart - a CalVer version that dates every data-plane (#6153).
+- Design system - one breadcrumb for both apps and Figma (#6172).
+- Buttons - one style per role, uppercase labels, one icon scale (#6198).
+- Release cut - data-plane 2026.11.18, chart 2026.11.1 (#6324).
+- Dnspython 2.9.2 in the three uv.lock files (#6321).
+- CP auth - invitees join their organization once, not once per tab (#6333).
+- Data tables - one column grows by default, no width allowed (#6349).
+- Keep the event loop free during a Clerk outage, 503 on a first sign-in (#6071) (#6341).
+- Enforce alert invariants in UsageAlert and InactivityAlert entities (#6339).
+- CP - A Clerk outage no longer freezes admin and directory calls (#6381).
+- Release cut - data-plane 2026.11.20, chart 2026.11.2 (#6467).
+- [#6454] CP - Creating a user no longer orphans a Clerk account (#6472).
+- CP - Clerk failures no longer half-delete or half-update users (#6473).
+- CP - A refused Clerk update no longer half-changes the email (#6510).
+- CP - A value Clerk refuses answers 409/422, not a 500 (#6511).
+- Dialogs - one layout, three named widths, confirm colour by risk (#6395).
+- Chart - Kodansu on GCS: Workload Identity, key Secret, metadata egress, Kotatsu (#6574).
+- CP Usages - a shared source topic counts once in the Breakdown (#6679).
+- Release cut - data-plane 2026.11.26, chart 2026.11.3 (#6716).
+- Release cut - data-plane 2026.11.26.1, chart 2026.11.4 (#6718).
+- CP Usages - one Breakdown table, each row split by operation (#6646).
+- [FRONT] API-key creation page logic moves into a page composable (#6777).
+- [TESTS] Data plane environment fetch: tenancy boundary, 404 and 401 under test (#6781).
+- [DOCSLIM] Compact the control-plane layer package docstrings (#6783).
+- DP - Snowflake sinks and tenant API reserve the CPU they use (#6775).
+- [ARCH] Token-verify route delegates its superuser rule to a query (#6774).
+- DP - Monitoring events and audit logs no longer grow forever (#6794).
+- CP - Control plane becomes the only writer of the customers tailnet policy (#6773).
+- CP - Admins create private gateways, get their pair once, see status (#6784).
+- CP - Private hosts per Gateway, served to each data plane (#6786).
+- CP - Private connectivity page: list, create a Gateway, manage it (#6791).
+- CP - Guide admins from a new Gateway to a connected agent (#6795).
+- DP - Reach customer private hosts from worker and loader pods (#6805).
+- CP - SSO/SCIM license add-on gates self-serve SSO (403) (#6949).
+- CP tooling - the idle dev pod stops burning a quarter-core (#6959).
+- CP/DP - CI and prod images stop installing unused packages (#6975).
+- Dependencies - close the 03/12 critical and high CVEs (#7003).
+- CP auth - Clerk client can create SSO organizations and connections (#6956).
+- CP auth - Admins set up their own SSO connection (#6965).
+- [DEV-824] CP SSO - only domains proven by DNS TXT reach Clerk (#7005).
+- CP/DP - remove the unused Zendesk chat, Contact us opens a mail (#6798).
+- Listing pages - an empty page shows what it will hold (#7023).
+- CP front - Admins find SSO on a new Organization page (#7030).
+- Release cut - data-plane 2026.12.07, chart 2026.12.0, control-plane 2026.12.07 (DEV-884) (#7038).

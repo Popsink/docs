@@ -1,0 +1,37 @@
+---
+title: "v2026.12.10 10/12/2026"
+---
+
+---
+
+**Description**: CP admin - staff can link an organization to its Clerk SSO and save an edit.
+
+### Changes
+
+- CP admin - staff can link an organization to its Clerk SSO and save an edit (#7052).
+- CP - submit button always in reach on full-screen creation pages (#7017).
+- Dev pods - one shared package cache instead of a copy per home (#7049).
+- CP - Private connectivity screens match the Figma (#7025).
+- Release cut - control-plane 2026.12.07.1 (#7051) (#7064).
+- Images - ship the published fixes for critical/high image CVEs (#7061).
+- DS - one editable list for multi-selects, first in three CP pickers (#7026).
+- CP front - Admins manage their SSO connection from the Security tab (#7068).
+- Dev cluster - observability stack opt-in, ~1.5 GiB back (#7043).
+- CP - an admin edit is no longer undone by a concurrent heartbeat (#7109).
+- CP backend - a heartbeat landing mid health pass keeps its deployment live (#7100).
+- CP front - admins set up SAML or OIDC SSO in a four-step wizard (#7082).
+- CP - OIDC SSO keeps its name and IdP before a domain verifies (#7089).
+- CP - A new organization starts on a 30-day trial, no operator needed (#7092).
+- CP front - form pages stop growing every field to 88 px (box-content leaked into Vuetify) (#7110).
+- Merge alembic heads after b77969be (#7130).
+- CP - usage page shows real counts, Hyperline gets each day (#6810).
+- CP auth - unverified emails stop at a verify-email screen (#7076).
+- Offboarding - a purged tenant leaves no topic or schema behind (#7073).
+- DP - SaaS tenants block private networks and keep CP sync (#7074).
+- CP auth - organizations record the terms and DPA they accept (#7077).
+- Offboarding - deleting an organization purges its deployments first (#7078).
+- CP - A failed SaaS provisioning ends FAILED and can be retried (#7090).
+- CP front - a failed deployment says why and can be retried (#7102).
+- CP auth - admins turn on SCIM user provisioning themselves (#7219).
+- CP plans - a trial organization gets one deployment, in hosted regions (#7232).
+- Release cut - data-plane 2026.12.10, chart 2026.12.1, control-plane 2026.12.10 (#7257).

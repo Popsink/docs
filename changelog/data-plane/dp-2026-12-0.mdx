@@ -1,0 +1,88 @@
+---
+title: "v2026.12.0 07/12/2026"
+---
+
+---
+
+**Description**: Oracle target - rows land, and a refused row stops the worker.
+
+### Changes
+
+- Oracle target - rows land, and a refused row stops the worker (#6688).
+- Backfill - zstd level 3 by default, a third faster on one slice (#6725).
+- Backfill - Snowflake loaders start without cloud metadata probes (#6723).
+- Change Tracking - history only through backfills, the worker streams (#6699).
+- IBM i source - a source falling behind its journal is reported, not only logged (#6730).
+- Oracle backfill - read the source 2-4x faster (#6735).
+- CDC sources - a paused table is no longer captured (#6719).
+- Tables - pausing warns about targets that cannot reload; resume offers a reload (#6721).
+- DLT source - REST calls to cloud metadata are refused (#6710).
+- IBM i - a row the source cannot decode is counted per table (#6651).
+- Oracle backfill - keyless tables read once, not once per slice (#6740).
+- Rust sinks - never read live before their boot succeeds (#6759).
+- Oracle backfill - LONG tables read in blocks, every driver setting measured (#6739).
+- IBM i workers - native images 40–50 MB smaller, Camel gone (#6748).
+- Kafka_to_jdbc - Target workers drop an unused REST client stack (#6753).
+- Oracle source - 26 % smaller image, no Camel or Infinispan (#6754).
+- Snowflake target native - Snowflake errors readable again (#6764).
+- REST API source - keep a key out of the stored JSON wherever it sits (#6762).
+- Datamodels - Add tables no longer duplicates an edited table (#6749).
+- [SQL] Enable ruff S608 with a per-file allowlist (#6780).
+- Pipelines - a wizard table edit captures the new table in the same edit (#6765).
+- DP - Snowflake sinks and tenant API reserve the CPU they use (#6775).
+- REST API source - configure it through a form, edit it later (#6767).
+- Ibmi_source - drop the native-image config no build reads (#6772).
+- Snowflake target - frozen dynamic tables found and flagged (back) (#6782).
+- Subscription page - warns when its Snowflake table is frozen (#6796).
+- DP - Monitoring events and audit logs no longer grow forever (#6794).
+- Snowflake target - an exhausted channel restarts the worker itself (#6814).
+- SQL Server CT backfill - load only the columns its stream writes (#6812).
+- Worker - write pipelines into MariaDB (kafka-to-mariadb) (#6817).
+- SQL Server source - existing sources switch in place to exact decimals (#6838).
+- Worker - SQL Server CT refuses an exclusion its column set would leak (#6827).
+- REST API source - test a resource's first page before saving (back) (#6831).
+- DP - A scheduled REST API source keeps its Popsink token alive (#6839).
+- Oracle source - a stalled stream warns on the Monitoring tab (#6855).
+- DP - Write into MariaDB: MARIADB_TARGET type and credential check (#6863).
+- Backend - one-off script repoints mappers still reading pre-escaping names (#6792).
+- [MONO] Commands and queries packages stop re-exporting use cases (#6811).
+- Oracle backfill - text lands in the same form as the stream's (#6888).
+- Db2 log reader - resuming from the archive reads it once, not twice (#6866).
+- DP - Reach customer private hosts from worker and loader pods (#6805).
+- DP - Test connectors on private hosts from the backend (#6836).
+- Tlog - an update is never emitted with another row's values (#6886).
+- REST API source - each endpoint gets its own form (#6859).
+- DP - JDBC targets without a stored port deploy on the engine default (#6915).
+- Iceberg - a table whose files were deleted is quarantined, not stuck (#6914).
+- DP - Reset an Iceberg table so its next start rebuilds it (#6941).
+- Mariadb_target - faster updates and deletes on MariaDB 11.5+ (#6944).
+- Snowflake backfill - a wholly rejected slice fails the Job (#6950).
+- DP - JDBC targets missing host, database or user say so on the shard (#6942).
+- DP - MARIADB_TARGET refuses table names MariaDB cannot create (#6946).
+- Oracle backfill - loaded rows hash like streamed ones (NUMBER/FLOAT) (#6943).
+- Backfill - IBM i → Snowflake loads tables with a backslash column (#6948).
+- [MONO] Seven layer packages stop re-exporting modules nobody imports through them (#6996).
+- Docs - which worker exposes metrics, what scrapes it, what alerts (#6971).
+- CP/DP - CI and prod images stop installing unused packages (#6975).
+- DP - POSTGRES_TARGET refuses table names PostgreSQL would truncate (#6976).
+- DP - list pages stop scanning whole tables once per row (#6999).
+- Backend - stop slow panels from starving the database pool (#7000).
+- Dependencies - close the 03/12 critical and high CVEs (#7003).
+- Backfill - tables named with quotes or blanks load into Snowflake (#6998).
+- Oracle source - new sources keep exact decimals and integers (#7004).
+- Monitoring - a connector's pause, resume and delete are recorded as monitoring events (#6793).
+- Monitoring events - worker crashes and state changes become rows (#6808).
+- Iceberg target - landing_zone stamps the client's Kafka offsets (#7020).
+- Tlog - an open transaction no longer stalls the connector silently (#7021).
+- DP - Operational alerts reach the bell: store, read state, routes (1/2) (#6988).
+- Datamodels - paused tables of wizard-edited pipelines leave the capture (#6776).
+- DP - A dead-letter storm counts every record on the Monitoring tab (#6837).
+- CP/DP - remove the unused Zendesk chat, Contact us opens a mail (#6798).
+- Fail the pre-flight on a ';' credential the worker cannot use (#6820).
+- Map table - value cell updates as soon as a cast is removed (#6832).
+- Dev data-plane - pulled migrations apply without inv dp.mg (#6835).
+- Workers - dead letters show on the Monitoring tab, a storm as one row (#6852).
+- Listing pages - an empty page shows what it will hold (#7023).
+- Merge alembic heads after c757fba7 (#7034).
+- Workers - a Secret build failure no longer logs worker credentials (#7044).
+- Release cut - data-plane 2026.12.07, chart 2026.12.0, control-plane 2026.12.07 (DEV-884) (#7038).
