@@ -32,7 +32,10 @@ REGISTRY = "https://ghcr.io"
 REPOSITORY = "popsink/charts/data-plane"
 MANIFEST_MEDIA_TYPE = "application/vnd.oci.image.manifest.v1+json"
 CHART_LAYER_MEDIA_TYPE = "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
-VERSION_RE = re.compile(r"^0\.1\.0-alpha\.(\d+)$")
+ALPHA_RE = re.compile(r"^0\.1\.0-alpha\.(\d+)$")
+# Chart CalVer `YYYY.M.MICRO` since data-plane#5150 (first one: 2026.11.0) - the
+# same pattern data-plane's weekly_changelog.py names its release notes after.
+CALVER_RE = re.compile(r"^(\d{4})\.(\d{1,2})\.(\d+)$")
 
 # values.yaml key paths of the images the chart ships, in table column order.
 IMAGE_PATHS = {
@@ -72,13 +75,24 @@ def list_versions(token: str) -> list[str]:
         if len(page) < 1000:
             break
         last = page[-1]
-    # Only 0.1.0-alpha.N is a published release line; anything else (a test
-    # push, a digest-only tag) is not something a customer installs.
-    return sorted((t for t in tags if VERSION_RE.match(t)), key=alpha_number)
+    # Only 0.1.0-alpha.N and the CalVer that replaced it are published release
+    # lines; anything else (a test push, a digest-only tag) is not something a
+    # customer installs.
+    return sorted((t for t in tags if ALPHA_RE.match(t) or CALVER_RE.match(t)), key=version_key)
 
 
-def alpha_number(version: str) -> int:
-    return int(VERSION_RE.match(version).group(1))
+def version_key(version: str) -> tuple[int, ...]:
+    # Every alpha predates every CalVer.
+    if m := ALPHA_RE.match(version):
+        return (0, int(m.group(1)))
+    return (1, *(int(g) for g in CALVER_RE.match(version).groups()))
+
+
+def notes_slug(version: str) -> str:
+    """The release-notes page weekly_changelog.py writes: alpha-61, dp-2026-11-0."""
+    if m := ALPHA_RE.match(version):
+        return f"alpha-{m.group(1)}"
+    return "dp-" + "-".join(CALVER_RE.match(version).groups())
 
 
 def manifest_digest(token: str, version: str) -> str:
@@ -155,10 +169,10 @@ def render_table(releases: list[dict]) -> str:
     rows = []
     for i, release in enumerate(releases):
         previous = releases[i + 1] if i + 1 < len(releases) else None
-        n = alpha_number(release["version"])
+        slug = notes_slug(release["version"])
         chart = f"`{release['version']}`"
-        if (NOTES_DIR / f"alpha-{n}.mdx").exists():
-            chart = f"[{chart}](/changelog/data-plane/alpha-{n})"
+        if (NOTES_DIR / f"{slug}.mdx").exists():
+            chart = f"[{chart}](/changelog/data-plane/{slug})"
         published = (release["published_at"] or "").split("T")[0] or "—"
         cells = [render_cell(release, previous, k) for k in (*IMAGE_PATHS, "kora")]
         rows.append(f"| {chart} | {published} | {' | '.join(cells)} |")
@@ -179,7 +193,7 @@ def main() -> None:
     token = registry_token()
     versions = list_versions(token)
     if not versions:
-        sys.exit(f"::error::No 0.1.0-alpha.N tag found on {REGISTRY}/{REPOSITORY} - aborting")
+        sys.exit(f"::error::No 0.1.0-alpha.N or CalVer tag found on {REGISTRY}/{REPOSITORY} - aborting")
 
     existing = load_existing()
     with ThreadPoolExecutor(max_workers=8) as pool:
