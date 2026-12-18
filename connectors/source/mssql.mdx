@@ -79,6 +79,8 @@ After a successful credential check, pick the tables to replicate from the disco
 
 These steps create a dedicated replication role, assign it to your Popsink user and grant it the permissions the connector needs.
 
+<Note>Enable CDC on the database first ([For Databases](#for-databases)): step 3 grants rights on the `cdc` schema, which `sys.sp_cdc_enable_db` creates. Enable CDC on the tables ([For Tables](#for-tables)) once the role exists, so that `cdc_role` is their gating role.</Note>
+
 ### Steps
 
 1. **Create the Replication Role:**
@@ -243,9 +245,12 @@ To enable CDC for your data, you need to do two things: 1) Enable CDC at the Dat
    DECLARE db_cursor CURSOR LOCAL FAST_FORWARD FOR
    SELECT name
    FROM sys.databases
-   WHERE database_id > 4 -- skips master, tempdb, model and msdb
-     AND state_desc = N'ONLINE';
-     -- [Optional] AND name LIKE N'something-%'
+   WHERE database_id > 4               -- skips master, tempdb, model and msdb
+     AND state_desc = N'ONLINE'
+     AND is_read_only = 0
+     AND source_database_id IS NULL    -- skips database snapshots
+     AND is_distributor = 0            -- skips the replication distribution database
+     AND name IN ({{your_database_list}});
 
    OPEN db_cursor;
    FETCH NEXT FROM db_cursor INTO @dbName;
@@ -290,12 +295,16 @@ Enabling Logs can take up space on your database so it's best practice to purge 
    IF @cutoffLSN IS NOT NULL
    BEGIN
        DECLARE @capture_instance sysname;
+       DECLARE @rc INT;
+       DECLARE @cleanupFailed BIT;
+       DECLARE @allPurged BIT = 1;
 
-       -- Cursor to go through each capture instance not already purged past the cutoff
+       -- Capture instances not purged past the cutoff yet. <= also picks up one whose
+       -- low watermark an earlier run moved to the cutoff without deleting its rows
        DECLARE instance_cursor CURSOR LOCAL FAST_FORWARD FOR
        SELECT capture_instance
        FROM cdc.change_tables
-       WHERE start_lsn < @cutoffLSN;
+       WHERE start_lsn <= @cutoffLSN;
 
        OPEN instance_cursor;
 
@@ -303,10 +312,19 @@ Enabling Logs can take up space on your database so it's best practice to purge 
 
        WHILE @@FETCH_STATUS = 0
        BEGIN
-           -- Delete the change rows older than the cutoff LSN
-           EXEC sys.sp_cdc_cleanup_change_table
+           -- Moves the low watermark to the cutoff LSN, then deletes the older change rows.
+           -- The watermark stays moved even if the delete fails: check the outcome
+           SET @cleanupFailed = 0;
+           EXEC @rc = sys.sp_cdc_cleanup_change_table
                @capture_instance = @capture_instance,
-               @low_water_mark   = @cutoffLSN;
+               @low_water_mark   = @cutoffLSN,
+               @fCleanupFailed   = @cleanupFailed OUTPUT;
+
+           IF @rc <> 0 OR @cleanupFailed = 1
+           BEGIN
+               SET @allPurged = 0;
+               PRINT 'Cleanup failed for ' + @capture_instance + ': run this script again.';
+           END;
 
            FETCH NEXT FROM instance_cursor INTO @capture_instance;
        END;
@@ -314,7 +332,10 @@ Enabling Logs can take up space on your database so it's best practice to purge 
        CLOSE instance_cursor;
        DEALLOCATE instance_cursor;
 
-       PRINT 'CDC logs purged successfully up to ' + CONVERT(NVARCHAR(30), @retentionDateTime, 121);
+       IF @allPurged = 1
+           PRINT 'CDC logs purged successfully up to ' + CONVERT(NVARCHAR(30), @retentionDateTime, 121);
+       ELSE
+           PRINT 'CDC logs only partly purged: see the failures above.';
    END
    ELSE
    BEGIN
