@@ -49,7 +49,7 @@ The connector supports SSL/TLS encryption for secure communication between the c
 
 ### Relevant Roles
 
-- **sysadmin:** role required for enabling CDC at the database level.
+- **sysadmin** (SQL Server, Azure SQL Managed Instance) or **db\_owner** (Azure SQL Database): role required for enabling CDC at the database level.
 - **db\_owner:** role required for enabling CDC at the table level.
 
 ## Configuration
@@ -112,6 +112,19 @@ This step creates a dedicated replication ROLE, assigns it to your USER and gran
    GO
    ```
    <Note>Popsink checks `VIEW DATABASE STATE` on the database when you create the source, not `VIEW SERVER STATE`. A contained database user on Azure SQL Database, which cannot be granted server-level permissions, can therefore be used.</Note>
+5. **Grant Read Access to the Captured Tables:**
+   The initial load reads each table directly, and SQL Server returns a table's changes only to a user who can `SELECT` all its captured columns. Grant `SELECT` on each table you replicate, or on its whole schema:
+   ```sql
+   USE [{{your_database}}];
+   GO
+   -- on one table
+   GRANT SELECT ON OBJECT::dbo.{{your_table}} TO cdc_role;
+   GO
+   -- or on every table of a schema
+   GRANT SELECT ON SCHEMA::dbo TO cdc_role;
+   GO
+   ```
+   <Note>When you enable CDC on a table, pass this same role as the gating role (`@role_name = N'cdc_role'`, see [For Tables](#for-tables)). Members of `db_owner` already hold these rights.</Note>
 
 ## Enabling CDC
 
@@ -151,6 +164,8 @@ To enable CDC for your data, you need to do two things: 1) Enable CDC at the Dat
 
 ### For Tables
 
+<Note>`@role_name` is the gating role: apart from `db_owner`, only its members can read the table's changes. Use the role your Popsink user belongs to, `cdc_role` from [Creating a Dedicated Role](#creating-a-dedicated-role). If the role does not exist, SQL Server creates it empty, and your user cannot read the changes. `@role_name = NULL` means no gating role: `SELECT` on the captured columns is then enough.</Note>
+
 1. **Enable CDC on a Table:**
    ```sql
    USE [{{your_database}}];
@@ -158,7 +173,7 @@ To enable CDC for your data, you need to do two things: 1) Enable CDC at the Dat
    EXEC sys.sp_cdc_enable_table
        @source_schema = N'dbo',
        @source_name   = N'{{your_table}}',
-       @role_name     = N'cdc_role', -- use @role_name = NULL if you haven't set up a role
+       @role_name     = N'cdc_role', -- gating role; NULL = no gating role
        @supports_net_changes = 1;
    GO
    ```
@@ -180,7 +195,7 @@ To enable CDC for your data, you need to do two things: 1) Enable CDC at the Dat
 
    WHILE @@FETCH_STATUS = 0
    BEGIN
-       EXEC('USE {{your_database}}; EXEC sys.sp_cdc_enable_table @source_schema = ''' + @schemaName + ''', @source_name = ''' + @tableName + ''', @role_name = ''cdc_user'' + @supports_net_changes = 1;');
+       EXEC('USE {{your_database}}; EXEC sys.sp_cdc_enable_table @source_schema = ''' + @schemaName + ''', @source_name = ''' + @tableName + ''', @role_name = ''cdc_role'', @supports_net_changes = 1;');
        FETCH NEXT FROM @tables INTO @schemaName, @tableName;
    END;
 
@@ -234,7 +249,7 @@ To enable CDC for your data, you need to do two things: 1) Enable CDC at the Dat
        WHILE @@FETCH_STATUS = 0
        BEGIN
            -- Enable CDC on the table
-           SET @sql = 'USE [' + @dbName + ']; EXEC sys.sp_cdc_enable_table @source_schema = N''' + SCHEMA_NAME(schema_id) + ''', @source_name = N''' + @tableName + ''', @role_name = NULL, @supports_net_changes = 1';
+           SET @sql = 'USE [' + @dbName + ']; EXEC sys.sp_cdc_enable_table @source_schema = N''' + SCHEMA_NAME(schema_id) + ''', @source_name = N''' + @tableName + ''', @role_name = N''cdc_role'', @supports_net_changes = 1';
            EXEC sp_executesql @sql;
 
            -- Fetch the next table
