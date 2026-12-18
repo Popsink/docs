@@ -151,13 +151,15 @@ To enable CDC for your data, you need to do two things: 1) Enable CDC at the Dat
 
    OPEN @databases;
 
-   DECLARE @dbName NVARCHAR(50);
+   DECLARE @dbName sysname;
+   DECLARE @sql NVARCHAR(MAX);
 
    FETCH NEXT FROM @databases INTO @dbName;
 
    WHILE @@FETCH_STATUS = 0
    BEGIN
-       EXEC('USE ' + @dbName + '; EXEC sys.sp_cdc_enable_db;');
+       SET @sql = N'USE ' + QUOTENAME(@dbName) + N'; EXEC sys.sp_cdc_enable_db;';
+       EXEC (@sql);
        FETCH NEXT FROM @databases INTO @dbName;
    END;
 
@@ -183,6 +185,8 @@ To enable CDC for your data, you need to do two things: 1) Enable CDC at the Dat
 
 2. **Enable CDC on multiple Tables:**
    ```sql
+   USE [{{your_database}}];
+   GO
    DECLARE @tables CURSOR;
    SET @tables = CURSOR FOR
    SELECT schema_name(t.schema_id) as schema_name, t.name as table_name
@@ -191,14 +195,18 @@ To enable CDC for your data, you need to do two things: 1) Enable CDC at the Dat
 
    OPEN @tables;
 
-   DECLARE @schemaName NVARCHAR(50);
-   DECLARE @tableName NVARCHAR(50);
+   DECLARE @schemaName sysname;
+   DECLARE @tableName sysname;
 
    FETCH NEXT FROM @tables INTO @schemaName, @tableName;
 
    WHILE @@FETCH_STATUS = 0
    BEGIN
-       EXEC('USE {{your_database}}; EXEC sys.sp_cdc_enable_table @source_schema = ''' + @schemaName + ''', @source_name = ''' + @tableName + ''', @role_name = ''cdc_role'', @supports_net_changes = 1;');
+       EXEC sys.sp_cdc_enable_table
+           @source_schema = @schemaName,
+           @source_name   = @tableName,
+           @role_name     = N'cdc_role',
+           @supports_net_changes = 1;
        FETCH NEXT FROM @tables INTO @schemaName, @tableName;
    END;
 
@@ -209,6 +217,8 @@ To enable CDC for your data, you need to do two things: 1) Enable CDC at the Dat
 ### For All
 
 1. **Enable CDC on multiple Tables in multiple Databases** (SQL Server and Azure SQL Managed Instance only):
+
+   In each listed database, the script covers the user tables not yet tracked by CDC that have a primary key and are not memory-optimized. Tables without a primary key are skipped: with `@supports_net_changes = 1`, a table needs a primary key, or a unique index passed as `@index_name`. Memory-optimized tables are skipped, because CDC applies to on-disk tables only.
    ```sql
    -- Runs inside each database: enables CDC on it if needed,
    -- then on every table it does not track yet
@@ -217,13 +227,16 @@ To enable CDC for your data, you need to do two things: 1) Enable CDC at the Dat
            EXEC sys.sp_cdc_enable_db;
 
        DECLARE @schemaName sysname, @tableName sysname;
+       -- Scope: user tables not tracked yet, on disk, with a primary key.
+       -- Add your own conditions to this WHERE clause, before its semicolon.
        DECLARE table_cursor CURSOR LOCAL FAST_FORWARD FOR
        SELECT SCHEMA_NAME(schema_id), name
        FROM sys.tables
        WHERE is_tracked_by_cdc = 0
          AND is_ms_shipped = 0
+         AND is_memory_optimized = 0
          AND SCHEMA_NAME(schema_id) <> N''cdc''
-         AND OBJECTPROPERTY(object_id, ''TableHasPrimaryKey'') = 1; -- net changes need a primary key; add your own conditions here
+         AND OBJECTPROPERTY(object_id, ''TableHasPrimaryKey'') = 1;
 
        OPEN table_cursor;
        FETCH NEXT FROM table_cursor INTO @schemaName, @tableName;
@@ -275,6 +288,8 @@ Here are a few useful scripts that can help you manage the CDC lifecycle.
 ### Purging Logs
 
 Enabling Logs can take up space on your database so it's best practice to purge them regularly. There is a tradeoff between the log retention and the operational resilience of your replication pipeline. A longer retention means you will need more time to recover from outages before having to resync. Shorter retention takes up less space but gives you less time to recover.
+
+SQL Server already deletes the change rows older than the CDC cleanup retention: 4320 minutes (3 days) by default, applied by the cleanup job (by the CDC scheduler on Azure SQL Database). On SQL Server, change it with `EXEC sys.sp_cdc_change_job @job_type = N'cleanup', @retention = 10080;` (7 days, in minutes), then stop and restart the cleanup job with `sys.sp_cdc_stop_job` and `sys.sp_cdc_start_job`. The script below purges on demand: it does not change that retention.
 
 1. **Purge CDC Logs:**
    ```sql
@@ -363,7 +378,7 @@ Enabling Logs can take up space on your database so it's best practice to purge 
    GO
    select name,type,type_desc,is_tracked_by_cdc
    from sys.tables
-   where name = '{{your_table}}'
+   where object_id = OBJECT_ID(N'dbo.{{your_table}}')
    GO
    ```
    0 means CDC is not enabled, 1 means it is.
