@@ -1,7 +1,70 @@
 {
-  "updated_at": "2026-11-12T06:45:35Z",
+  "updated_at": "2026-12-18T21:21:56Z",
   "chart": "oci://ghcr.io/popsink/charts/data-plane",
   "releases": [
+    {
+      "version": "2026.12.3",
+      "digest": "sha256:260b2e062990d530514f059435c70df14661e3708b021f50780f34bfe2d4be17",
+      "published_at": "2026-12-18T12:29:19Z",
+      "data_plane": "2026.12.18",
+      "broker": "1.0.0-alpha.20",
+      "kotatsu": "0.12.1",
+      "kora": "0.6.0"
+    },
+    {
+      "version": "2026.12.1",
+      "digest": "sha256:c06f7a7e5ded0bc31b82f5150d4d993ad8b75c2264abdb97a06dc101ead249f7",
+      "published_at": "2026-12-15T12:12:17Z",
+      "data_plane": "2026.12.10",
+      "broker": "1.0.0-alpha.20",
+      "kotatsu": "0.12.1",
+      "kora": "0.6.0"
+    },
+    {
+      "version": "2026.12.0",
+      "digest": "sha256:63a65887894c5888d3f248684d4f26e0a0c53feb22d9ad2e88c2297bd0e96992",
+      "published_at": "2026-12-09T08:53:56Z",
+      "data_plane": "2026.12.07",
+      "broker": "1.0.0-alpha.20",
+      "kotatsu": "0.12.1",
+      "kora": "0.6.0"
+    },
+    {
+      "version": "2026.11.4",
+      "digest": "sha256:f628c82c7ed063b4293100a5a5adeb353f44a823976cda73e1e1f8b13efd3ce5",
+      "published_at": "2026-11-26T17:56:44Z",
+      "data_plane": "2026.11.26.1",
+      "broker": "1.0.0-alpha.20",
+      "kotatsu": "0.12.1",
+      "kora": "0.5.0"
+    },
+    {
+      "version": "2026.11.2",
+      "digest": "sha256:bb8216b58f5106f8ad5171eb36e0da81e66dd5d9b60a00f2f5319fa9e4444d35",
+      "published_at": "2026-11-26T12:51:24Z",
+      "data_plane": "2026.11.20",
+      "broker": "1.0.0-alpha.20",
+      "kotatsu": "0.12.1",
+      "kora": "0.5.0"
+    },
+    {
+      "version": "2026.11.1",
+      "digest": "sha256:a644ca9ec5c2ca6d0d87a96fa3992a15905350931c64df8cd0ed0d00e610efa5",
+      "published_at": "2026-11-18T16:00:59Z",
+      "data_plane": "2026.11.18",
+      "broker": "1.0.0-alpha.20",
+      "kotatsu": "0.12.1",
+      "kora": "0.5.0"
+    },
+    {
+      "version": "2026.11.0",
+      "digest": "sha256:47dfc0142e11d36b05a6e22746c012ab9fa34e105dbf496d95154c105c258938",
+      "published_at": "2026-11-16T14:57:19Z",
+      "data_plane": "2026.11.15",
+      "broker": "1.0.0-alpha.20",
+      "kotatsu": "0.12.1",
+      "kora": "0.5.0"
+    },
     {
       "version": "0.1.0-alpha.222",
       "digest": "sha256:fb6e553638efe97fa687f5adbe17bebf377dd0ca145018887548508a6c8ac928",
