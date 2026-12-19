@@ -43,7 +43,7 @@ Mirror every image into your registry **at the same repository path** and
 | Value                                         | Image                                             | Needed when                                |
 | --------------------------------------------- | ------------------------------------------------- | ------------------------------------------ |
 | `image.registry`                              | `onprem/data-plane`                               | always                                     |
-| `kodansu.image.registry`                      | `onprem/tansu`                                    | `kodansu.enabled` (default)                |
+| `kodansu.image.registry`                      | `onprem/kodansu` (`onprem/tansu` on older charts) | `kodansu.enabled` (default)                |
 | `kora.image.registry`                         | `onprem/kora`                                     | `kora.enabled` (default)                   |
 | `postgresql.image.registry`                   | `onprem/postgresql`                               | `postgresql.enabled` (default)             |
 | `kotatsu.image.registry`                      | `onprem/kotatsu`                                  | `kotatsu.enabled`                          |
@@ -106,6 +106,14 @@ from a machine that reaches both registries:
 
 Keep the broker tag (`kodansu.image.tag`) exactly as pinned by the chart: the
 object-store layout it writes is tied to that tag, and `kotatsu` must match it.
+
+<Note>
+The broker image was renamed from `onprem/tansu` to `onprem/kodansu`. Both
+names hold the same image at every tag, but a chart only pulls one of them: if
+you mirror from `images.txt`, the new name comes with it; if you keep your own
+list, add `onprem/kodansu` before upgrading. See
+[Upgrades](/deployment/operate/upgrades#broker-image-renamed-to-kodansu).
+</Note>
 
 ### Pull secrets
 
