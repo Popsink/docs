@@ -96,6 +96,44 @@ If the IBM i system is only reachable through a bastion host, see [Connecting th
 | **Unicode Escape** | `false` | Apply Unicode escape handling for special characters in field names |
 | **Transaction Buffered** | `false` | Buffer transactions and emit changes only after commit, avoiding partial or uncommitted rows downstream |
 | **Incremental Load** | `false` | Legacy option, kept while the switch is still present in the form. Leave it disabled: snapshots run in blocking mode and are orchestrated by Popsink, with nothing required on the IBM i side. |
+| **CCSID of untagged (65535) text columns** | empty (automatic) | EBCDIC code page used to decode `CHAR` / `VARCHAR` columns tagged CCSID 65535. Required when the system CCSID (`QCCSID`) is itself 65535. See [Character encoding (CCSID)](#character-encoding-ccsid) |
+
+### Character encoding (CCSID)
+
+Db2 for i stores text in EBCDIC and tags each character column with a CCSID, the code page its bytes are written in. The connector decodes every column to Unicode before it reaches the target, identically for the initial load, backfills and journal changes.
+
+- **A column tagged with a real CCSID** (37, 297, 1388…) is always decoded with its own CCSID.
+- **A `CHAR` / `VARCHAR` column tagged 65535** (`FOR BIT DATA`) carries no code page. Many legacy applications, JD Edwards among them, store plain text in such columns. Without help, they would arrive as raw bytes, shown as Base64 or hex in the target.
+
+For 65535 columns, the connector first reads a sample of each one (up to 1,000 rows). A column whose values read as text is decoded as a string; a column whose values hold control bytes stays binary, so genuine binary data is never altered. The decision is kept: a restart never changes a column's type.
+
+The code page used for that decoding comes from the **CCSID of untagged (65535) text columns** field:
+
+| Field | System CCSID (`QCCSID`) | 65535 columns are decoded with |
+|---|---|---|
+| Empty | A real CCSID (e.g. 37) | The system CCSID's extended superset |
+| Empty | **65535** | Nothing: they **stay binary** |
+| Set (e.g. `37`) | Any | The CCSID entered |
+
+Set the field when the system CCSID is 65535, or when the application wrote its text in another code page than the system's. Common values: `37` (US, Canada), `273` (Germany, Austria), `284` (Spain, Latin America), `285` (United Kingdom), `297` (France), `1388` (Simplified Chinese, GBK). It applies to the whole source.
+
+<Tip>
+Validate the code page on a table holding accented characters or currency symbols before loading everything: the code pages above agree on unaccented letters, digits and spaces, but not on accented letters such as `ñ` or `é`, nor on some symbols.
+</Tip>
+
+To see which columns are concerned, run on the IBM i:
+
+```sql
+SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, LENGTH, CCSID
+FROM QSYS2.SYSCOLUMNS
+WHERE TABLE_SCHEMA = 'MYLIB' AND CCSID = 65535;
+```
+
+and read the system CCSID with `DSPSYSVAL QCCSID`.
+
+<Warning>
+Changing the field on a live source only changes how **new** events decode. Rows already loaded keep their previous rendering until their table is backfilled. When a column moves from binary to text, its type changes in the target: drop the target table, then backfill it, so that old and new values of the same primary key do not coexist.
+</Warning>
 
 <SshTunnel />
 
