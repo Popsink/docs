@@ -54,26 +54,47 @@ MongoDB is a document store, so it differs from the relational sources in one wa
   rs.initiate()
   ```
 
-- A user that can read the database and the oplog. [See Creating the User](#creating-the-user)
+- A user that can open a change stream on the whole deployment. [See Creating the User](#creating-the-user)
 - Network access from Popsink to every member of the replica set. [See Network Access](#network-access)
 - An oplog large enough to cover your longest outage. [See Oplog Retention](#oplog-retention)
 
 ### Creating the User
 
-On a self-managed deployment, the built-in `readAnyDatabase` role plus `read` on `local` (the oplog) covers everything the connector does:
+The connector opens **one change stream on the whole deployment** and keeps only the collections you selected. MongoDB authorizes that change stream on every database, not on the captured one: `read` on the captured database alone is **not enough**, even though the credential check passes with it.
+
+The user needs `find` and `changeStream` on every database. The built-in `readAnyDatabase` role grants both:
 
 ```javascript
 db.getSiblingDB("admin").createUser({
   user: "popsink",
   pwd: "<password>",
   roles: [
-    { role: "readAnyDatabase", db: "admin" },
-    { role: "read", db: "local" }
+    { role: "readAnyDatabase", db: "admin" }
   ]
 })
 ```
 
-On MongoDB Atlas, create a database user under **Database Access** with the built-in **Only read any database** role.
+If your policy does not allow `readAnyDatabase`, a custom role with only those two actions works too:
+
+```javascript
+db.getSiblingDB("admin").createRole({
+  role: "popsinkCdc",
+  privileges: [
+    { resource: { db: "", collection: "" }, actions: ["find", "changeStream"] }
+  ],
+  roles: []
+})
+
+db.getSiblingDB("admin").createUser({
+  user: "popsink",
+  pwd: "<password>",
+  roles: [
+    { role: "popsinkCdc", db: "admin" }
+  ]
+})
+```
+
+On MongoDB Atlas, create a database user under **Database Access** with the built-in **Only read any database** role. On another managed service, grant one of the two options above through the provider's console or API if its shell refuses `createRole` or `grantRolesToUser`.
 
 No write privilege is required anywhere.
 
@@ -185,7 +206,8 @@ Size it to cover the longest outage you want to recover from. Resize the oplog w
 | Error | Cause |
 |---|---|
 | `Authentication failed` | Wrong username or password, or the user was created in another database than the **Authentication database** |
-| `not authorized` | The user lacks `read` on the captured database or on `local` |
+| `not authorized on admin to execute command { aggregate: 1, pipeline: [ { $changeStream: … allChangesForCluster: true …` | The user can read the captured database but cannot open a change stream on the whole deployment: grant `readAnyDatabase` or the custom role in [Creating the User](#creating-the-user). The connector retries for a while; if it has stopped by the time the role is granted, restart the source |
+| `not authorized` on the captured database | The user lacks read access to it: grant one of the roles in [Creating the User](#creating-the-user) |
 | The credential check times out | Popsink cannot reach a member of the replica set: check the firewall or the Atlas IP Access List, and that the members' announced hostnames resolve from outside your network |
 | `The $changeStream stage is only supported on replica sets` | The server is a standalone `mongod`: convert it to a replica set |
 | A column is always empty | Its values contradict the declared type: they are in `__undeclared` |
