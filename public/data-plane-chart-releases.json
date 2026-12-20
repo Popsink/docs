@@ -1,7 +1,16 @@
 {
-  "updated_at": "2026-12-18T21:21:56Z",
+  "updated_at": "2026-12-20T06:44:06Z",
   "chart": "oci://ghcr.io/popsink/charts/data-plane",
   "releases": [
+    {
+      "version": "2026.12.4",
+      "digest": "sha256:0ed939dc64c587a77163d7998099d4e65df44d1f079c0843b38bb7a12d2feef2",
+      "published_at": "2026-12-19T13:30:22Z",
+      "data_plane": "2026.12.19",
+      "broker": "1.0.0-alpha.20",
+      "kotatsu": "0.12.1",
+      "kora": "0.6.0"
+    },
     {
       "version": "2026.12.3",
       "digest": "sha256:260b2e062990d530514f059435c70df14661e3708b021f50780f34bfe2d4be17",
