@@ -81,6 +81,45 @@ Pin both the chart version (`--version`) and the application image (`image.tag`)
 — never deploy `latest`, or an upgrade becomes whatever happened to be published
 that day.
 
+### Broker image renamed to kodansu
+
+The broker image is now published as `onprem/kodansu`. Chart versions whose
+`values.yaml` sets `tansu.image.repository: onprem/kodansu` pull it under that
+name; older ones pull `onprem/tansu`. Both names hold the same image, with the
+same digest, at every tag — the broker version does not change with the name.
+
+Check which name a chart version pulls before upgrading to it:
+
+```bash
+helm show values oci://ghcr.io/popsink/charts/data-plane --version <new-chart-version> \
+  | grep -E 'repository: onprem/(tansu|kodansu)$'
+```
+
+**Nothing to do** if your install pulls from Popsink's registry, or if you mirror
+the images from the chart's `images.txt` (see
+[Air-gapped install](/deployment/install/air-gapped#mirror-the-images)): the new
+name is in the list.
+
+**Act before upgrading** if you mirror the images from a list of your own, or if
+an admission policy allowlists image names:
+
+1. Mirror `onprem/kodansu` at the tag the new chart pins, or allow it in the
+   policy.
+2. Then run `helm upgrade`.
+
+Skipping this leaves the broker pods in `ImagePullBackOff` after the upgrade,
+and every pipeline stops until they pull. The broker's data is in the object store and is not affected; mirroring the
+image, or rolling back to the previous chart version, brings them back.
+
+To keep pulling the old name for now, set it in your values. This works for as
+long as Popsink still publishes `onprem/tansu`:
+
+```yaml
+kodansu:
+  image:
+    repository: onprem/tansu
+```
+
 ## Uninstalling
 
 ```bash
