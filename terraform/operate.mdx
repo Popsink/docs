@@ -1,0 +1,78 @@
+---
+title: "Operate Popsink with Terraform"
+sidebarTitle: "Operations"
+description: "Backfill a table, adopt existing objects, handle drift, and use OpenTofu or an air-gapped network."
+---
+
+## Backfill a table
+
+`popsink_backfill_run` loads the rows a source table already holds into its
+destination, and waits for the end of the load:
+
+```hcl
+resource "popsink_backfill_run" "orders" {
+  subscription_id = popsink_subscription.shop["orders"].id
+  trigger         = "2026-12-21" # change it to load the table again
+  timeout         = "4h"
+}
+```
+
+The source and the target must be running. With Terraform 1.14 or later, the
+[`popsink_backfill`](https://registry.terraform.io/providers/popsink/popsink/latest/docs/actions/backfill)
+action does the same without a resource in the state.
+
+## Adopt objects made in the interface
+
+Terraform can take over existing objects without recreating them. Name them in
+`import` blocks:
+
+```hcl
+import {
+  to = popsink_connector.erp
+  id = "production/erp" # <environment>/<name>
+}
+```
+
+Then let Terraform write their configuration:
+
+```bash
+terraform plan -generate-config-out=generated.tf
+```
+
+A password typed in the interface cannot be read back: it is generated as
+`"<redacted>"`, which keeps the stored value. See the
+[import guide](https://registry.terraform.io/providers/popsink/popsink/latest/docs/guides/adopting-existing-objects)
+before you apply.
+
+## Changes made outside Terraform
+
+A connector changed or stopped in the interface shows as a difference at the
+next plan, and the next apply puts it back. Tables added in the interface are
+kept.
+
+## OpenTofu
+
+The same configurations work with OpenTofu, except the `popsink_backfill`
+action: use `popsink_backfill_run`. The provider is not on the OpenTofu Registry
+yet: install it from a mirror bundle, as below.
+
+## Air-gapped networks
+
+Each [release](https://github.com/Popsink/terraform-provider-popsink/releases)
+has a bundle with the provider for every platform, one for Terraform and one for
+OpenTofu. Unzip it and point the CLI at the directory in `~/.terraformrc`:
+
+```hcl
+provider_installation {
+  filesystem_mirror {
+    path    = "/opt/terraform/mirror"
+    include = ["popsink/popsink"]
+  }
+  direct {
+    exclude = ["popsink/popsink"]
+  }
+}
+```
+
+The [offline install guide](https://registry.terraform.io/providers/popsink/popsink/latest/docs/guides/air-gapped-install)
+covers the signature check and an internal mirror server.

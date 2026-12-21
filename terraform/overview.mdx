@@ -1,0 +1,55 @@
+---
+title: "Terraform provider"
+sidebarTitle: "Overview"
+description: "Manage Popsink connectors, subscriptions and teams as code."
+---
+
+The [`popsink/popsink`](https://registry.terraform.io/providers/popsink/popsink/latest)
+provider manages what you would otherwise create in the interface.
+
+## What it manages
+
+| Object | Resource | Data source |
+| --- | --- | --- |
+| Environments | `popsink_env` | `popsink_env` |
+| Teams and their members | `popsink_team`, `popsink_team_member` | `popsink_team` |
+| Source and target connectors, with start and stop | `popsink_connector` | `popsink_connector` |
+| Datamodels (one per captured table) | `popsink_datamodel` | `popsink_datamodel` |
+| Subscriptions, with their mapper | `popsink_subscription` | |
+| Backfills | `popsink_backfill_run`, and the `popsink_backfill` action | |
+
+Every argument is described in the
+[registry documentation](https://registry.terraform.io/providers/popsink/popsink/latest/docs).
+The pages here explain how the pieces fit together.
+
+## Install
+
+```hcl
+terraform {
+  required_providers {
+    popsink = {
+      source = "popsink/popsink"
+    }
+  }
+}
+```
+
+`terraform init` downloads the provider. Without access to the registry, see
+[Air-gapped networks and OpenTofu](/terraform/operate#air-gapped-networks).
+
+## Next
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="key" href="/terraform/authentication">
+    Create an API key and choose the URL to use.
+  </Card>
+  <Card title="Getting started" icon="rocket" href="/terraform/getting-started">
+    A source, a target and a subscription, end to end.
+  </Card>
+  <Card title="Secrets" icon="lock" href="/terraform/secrets">
+    Three ways to give a connector its credentials.
+  </Card>
+  <Card title="Day-to-day operations" icon="gears" href="/terraform/operate">
+    Backfill, import, drift, OpenTofu and air-gapped networks.
+  </Card>
+</CardGroup>

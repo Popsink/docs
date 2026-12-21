@@ -1,0 +1,155 @@
+---
+title: "Get started with Terraform"
+sidebarTitle: "Getting started"
+description: "Replicate two PostgreSQL tables into another PostgreSQL database, end to end."
+---
+
+This page creates a source, a target and one subscription per table, then starts
+them.
+
+## Before you start
+
+- The provider can [authenticate](/terraform/authentication) to your data plane.
+- An environment exists. This example looks up one named `production`.
+- Terraform 1.11 or later.
+- The source database is ready for replication, see
+  [PostgreSQL source](/connectors/source/postgres). The target database exists,
+  see [PostgreSQL target](/connectors/target/postgres).
+
+## 1. Write the configuration
+
+```hcl main.tf
+terraform {
+  required_version = ">= 1.11"
+  required_providers {
+    popsink = {
+      source = "popsink/popsink"
+    }
+  }
+}
+
+provider "popsink" {}
+
+variable "source_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
+variable "target_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
+variable "run" {
+  type    = bool
+  default = false
+}
+
+data "popsink_env" "production" {
+  name = "production"
+}
+
+resource "popsink_team" "data" {
+  name        = "data-engineering"
+  description = "Managed by Terraform"
+  env_id      = data.popsink_env.production.id
+}
+
+resource "popsink_connector" "shop" {
+  name           = "shop"
+  connector_type = "POSTGRES_SOURCE"
+  team_id        = popsink_team.data.id
+
+  configuration = {
+    host      = "shop.example.com"
+    port      = "5432"
+    database  = "shop"
+    user      = "popsink"
+    whitelist = "public.orders,public.customers"
+    init_load = true
+  }
+
+  sensitive_configuration_wo         = { password = var.source_password }
+  sensitive_configuration_wo_version = 1
+
+  desired_state = var.run ? "running" : "stopped"
+}
+
+resource "popsink_connector" "warehouse" {
+  name           = "warehouse"
+  connector_type = "POSTGRES_TARGET"
+  team_id        = popsink_team.data.id
+
+  configuration = {
+    host     = "warehouse.example.com"
+    port     = "5432"
+    database = "warehouse"
+    user     = "popsink"
+    schema   = "public"
+  }
+
+  sensitive_configuration_wo         = { password = var.target_password }
+  sensitive_configuration_wo_version = 1
+
+  desired_state = var.run ? "running" : "stopped"
+}
+
+# Popsink creates one datamodel per table the source captures.
+data "popsink_datamodel" "shop" {
+  for_each = toset(["orders", "customers"])
+
+  source_connector_id = popsink_connector.shop.id
+  schema              = "public"
+  table               = each.key
+}
+
+resource "popsink_subscription" "shop" {
+  for_each = data.popsink_datamodel.shop
+
+  name                = "shop-${each.key}"
+  datamodel_id        = each.value.id
+  target_connector_id = popsink_connector.warehouse.id
+  target_table_name   = each.key
+  desired_state       = "running"
+}
+```
+
+## 2. Create it, stopped
+
+```bash
+export TF_VAR_source_password="..."
+export TF_VAR_target_password="..."
+
+terraform init
+terraform apply
+```
+
+Creating or changing a subscription restarts its target if it runs. Starting
+with stopped connectors avoids one restart per table.
+
+## 3. Start it
+
+```bash
+terraform apply -var run=true
+```
+
+Terraform waits until both connectors are live. The source takes an initial
+snapshot, then streams changes.
+
+| To | Change |
+| --- | --- |
+| Stop the pipeline | `run = false`; it resumes where it stopped |
+| Stop one table | `desired_state = "paused"` on its subscription |
+| Add a table | add it to the source's `whitelist` and to `for_each` |
+
+`terraform destroy` removes the subscriptions, the connectors and the team. The
+tables already written in the target stay.
+
+## A complete example on Azure
+
+The [AKS guide](https://registry.terraform.io/providers/popsink/popsink/latest/docs/guides/self-hosted-aks)
+replicates IBM i and MongoDB into Iceberg, with its credentials in Azure Key
+Vault. Its configuration is
+[on GitHub](https://github.com/Popsink/terraform-provider-popsink/tree/main/examples/self-hosted-aks).

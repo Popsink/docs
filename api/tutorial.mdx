@@ -648,7 +648,7 @@ Any sensitive field (passwords, private keys, tokens, service-account JSON) acce
 "password": { "valueFrom": { "secretName": "shop-pg", "key": "password" } }
 ```
 
-Popsink never stores the referenced value: the worker pod reads it at runtime. We recommend this pattern for API and Terraform consumers. Inline secrets work too, but every read returns them as `"<redacted>"`. `GET /k8s-secrets` lists the secrets available in the worker namespace.
+Popsink never stores the referenced value: the worker pod reads it at runtime. We recommend this pattern for API and [Terraform](/terraform/secrets) consumers. Inline secrets work too, but every read returns them as `"<redacted>"`. `GET /k8s-secrets` lists the secrets available in the worker namespace.
 
 When you re-test an existing connector whose secrets come back as `"<redacted>"`, add `?connector_id=<CONNECTOR_ID>` to its `check-credentials` call: Popsink uses the stored secrets instead of the redacted values.
 
