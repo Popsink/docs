@@ -1,6 +1,6 @@
 ---
 title: "Claude Code skill"
-description: "Install the public popsink-api skill so Claude Code can authenticate against your deployment and drive it through the REST API."
+description: "Install the public popsink-api skill so Claude Code can authenticate against your deployment and drive it through the REST API, and popsink-ops so it can keep your pipelines running."
 sidebarTitle: "Claude Code skill"
 ---
 
@@ -142,6 +142,82 @@ What the skill asks Claude to confirm with you before doing:
 It is also told to treat connector configs as secrets — they contain your source
 credentials — and to redact client names, hostnames, schema and table names from
 anything written into a ticket or a document.
+
+## Keeping pipelines running: `popsink-ops`
+
+`popsink-ops` is a second skill, built on `popsink-api` — same helper, same
+credentials — for the question *"fix this pipeline"*. Instead of restarting
+whatever looks broken, it follows one loop every time:
+
+<Steps>
+  <Step title="Diagnose">
+    From the symptom you give — an alert, a connector in `error`, a pipeline
+    that stopped delivering — it reads the alerts, the worker status, the
+    events, the logs and the recent audit trail, and matches the evidence
+    against a catalogue of known failures (`skills/popsink-ops/runbooks/`).
+  </Step>
+  <Step title="Plan">
+    It states which runbook matched, the exact call it would make, what that
+    interrupts, and how it will check the result.
+  </Step>
+  <Step title="Confirm">
+    It waits for your yes, unless the autonomy level you set allows that
+    action without one.
+  </Step>
+  <Step title="Act">
+    It makes the call. A repair at the Kubernetes level — a memory limit, an
+    image — is written out as a `helm upgrade` or `kubectl` command for you to
+    run; the skill never runs it.
+  </Step>
+  <Step title="Verify">
+    It measures the symptom again over a bounded window: the connector holds
+    `live` on every pod, the alert closes, records reach the target. A repair
+    that does not verify is reported as **failed**, never as done.
+  </Step>
+  <Step title="Report">
+    Symptom, cause, action, proof. After two failed attempts, or when no
+    runbook matches, it stops and hands you what support needs.
+  </Step>
+</Steps>
+
+### Autonomy level
+
+You decide how far the agent may go alone, in `~/.config/popsink/ops.conf`:
+
+```ini
+autonomy=propose
+```
+
+| Level | What the agent may do |
+|---|---|
+| `observe` | Diagnose and report. It never writes, even if you say yes. |
+| `propose` | The default. Every write waits for your explicit yes. |
+| `repair-reversible` | A reversible action (a restart) of a proven runbook goes ahead alone; everything else waits. |
+
+The skill's `scripts/ops` enforces it: every write goes through it, and it
+refuses any call the matched runbook does not list. Each write is tagged with
+the agent run that made it.
+
+### Runbooks
+
+Each runbook has the same six parts: signature, what it applies to, cause,
+repair, verification, and when to escalate. The first three:
+
+| Runbook | Symptom |
+|---|---|
+| `connector-error` | A connector in `error`: retried once when the system was unreachable, handed to you when its account is refused. |
+| `pending-changes` | A connector still running the configuration it started with after an edit. |
+| `all-tables-paused` | A source running nothing because every table is paused — with the gap that pause leaves. |
+
+A runbook is published `diagnose-only` until an automated evaluation has
+proven its repair on a real pipeline: it still proposes the repair and applies
+it on your yes, but never on the autonomy level alone.
+
+<Tip>
+Give the agent a key that can restart and resume but not edit or delete —
+a `user` key on the environments it watches rather than an `admin` key on
+everything. The guardrails are instructions; the key's role is the bound.
+</Tip>
 
 ## Troubleshooting
 
