@@ -1,0 +1,51 @@
+---
+title: "v2026.12.3 18/12/2026"
+---
+
+---
+
+**Description**: [MONO] The deployment heartbeat loop is counted in the composition root it belongs to.
+
+### Changes
+
+- [MONO] The deployment heartbeat loop is counted in the composition root it belongs to (#7417).
+- Backfill - every loader dates its rows at the Job's start (#7418).
+- Subscribe dialog - a large environment's datamodels no longer freeze the page (#7415).
+- SQL Server CT source - exclude columns from each table's cog (#7341).
+- Source picker - replication first, then Unlimited ELT, no batch tiles (#7340).
+- [DS] Connector forms - one section hierarchy, no black text, REST API source reworked (#7363).
+- Snowflake target - a struct column lands instead of restarting the worker (#7442).
+- Backfill - load a table whose destination lacks a column (#7436).
+- Backfill - a pre-check that never starts stalls, then fails (#7385).
+- Back end - a restart never runs a worker on stale settings (#7381).
+- IBM i - a library the host does not hold is reported, not listed empty (#7382).
+- Datamodels - a moved datamodel reads its new table, not the old (#7391).
+- Iceberg - a table whose snapshot files were deleted is quarantined (#7380).
+- Unity Catalog sink - IBM i file members no longer collapse into one row (#7419).
+- Java builds - one copy of each Gradle convention, every family gets the same security floors (#7431).
+- Unity Catalog loader - IBM i files of several members load member by member (#7422).
+- Tlog source - a failing batched row lookup is a WARN and its own metric (#7379).
+- Workers - a quarantine reports its terminal cause, not an earlier transient one (#7377).
+- ADLS SPN - an internal proxy or authority is refused, not dialed (#7421).
+- SQL Server CDC source - an added column reaches the target on its own (#7450).
+- Salesforce source - reload one object again from the API (#7446).
+- Java builds - one version per library, Quarkus and Debezium across every worker (#7451).
+- Backfill - a relaunch that re-read nothing is flagged, not shown as a full load (#7449).
+- Front - a dotted Avro name's nested types keep its namespace, now tested (#7457).
+- BigQuery - IBM i file members no longer collapse into one row (#7424).
+- Unity Catalog sink - every IBM i member survives a switch to changelog (#7455).
+- Front - every structured object reads as a searchable tree (#7220).
+- Unity Catalog backfill - refuse a table another source already loaded (#7475).
+- JDBC targets - each IBM i member keeps its own rows (#7428).
+- Env broker - refuse login methods no reader can connect with (#7476).
+- Iceberg target - a REST table whose metadata file was deleted is quarantined (#7477).
+- Java workers - a started connector shows live at once, not 30 s later (#7480).
+- Iceberg - IBM i file members no longer collapse into one row (#7426).
+- IBM i → PostgreSQL backfill - every file member keeps its rows (#7485).
+- Scenario harness - a run checks a cell's value on Iceberg and Parquet (#7503).
+- Db2 log reader - a failed start turns the health check red (#7482).
+- Scenario harness - a record key on a source's topic can be proved (#7506).
+- Workers - dev starts reuse a build, Rust targets find late topics (#7521).
+- Iceberg - rows a subscription cannot deliver are kept, not lost (#7402).
+- [MONO] The HTTP exception handlers are counted in the composition root that registers them (#7532).
+- Release cut - data-plane 2026.12.18, chart 2026.12.3 (#7523).
