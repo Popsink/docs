@@ -229,6 +229,17 @@
             "pages": ["api/tutorial", "api/skills"]
           },
           {
+            "group": "Terraform",
+            "icon": "cubes",
+            "pages": [
+              "terraform/overview",
+              "terraform/authentication",
+              "terraform/getting-started",
+              "terraform/secrets",
+              "terraform/operate"
+            ]
+          },
+          {
             "group":"Transformation",
             "icon":"code",
             "pages": ["transform", "warehouse"]

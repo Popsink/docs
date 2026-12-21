@@ -1,0 +1,60 @@
+---
+title: "Authenticate the Terraform provider"
+sidebarTitle: "Authentication"
+description: "The API key, the URL and the network access Terraform needs."
+---
+
+## Organization API key
+
+For a self-hosted data plane attached to the Popsink control plane:
+
+1. In the control plane, open **API** and click **Generate API key**.
+2. Give the key the **admin** role on each environment Terraform manages. A key
+   with the `user` role can read, but not create or change anything.
+3. Copy the key. It is shown once.
+
+Then set two environment variables where Terraform runs:
+
+```bash
+export POPSINK_BASE_URL="https://popsink.example.com/api"
+export POPSINK_API_KEY="<your organization API key>"
+```
+
+`POPSINK_BASE_URL` is the address of your data plane (the Helm value
+`ingressUrl`) followed by `/api`. The provider block can then stay empty:
+
+```hcl
+provider "popsink" {}
+```
+
+The provider exchanges the key for a data plane token that lasts 10 minutes, and
+renews it on its own. A revoked key stops working within 10 minutes.
+
+<Warning>
+Keep the key out of `.tf` and `.tfvars` files. Use your CI's secret variables or
+a vault.
+</Warning>
+
+## Standalone data plane
+
+A data plane with no control plane has no organization API key. Set a data plane
+token in `POPSINK_TOKEN` instead. The provider refuses a configuration with both.
+
+## Network access
+
+| From | To | Why |
+| --- | --- | --- |
+| The machine that runs Terraform | your data plane, over HTTPS | every request of the provider |
+| The machine that runs Terraform | `registry.terraform.io` and GitHub | `terraform init` only |
+| Your data plane | the control plane | to check the API key |
+
+The provider itself calls nothing but the data plane, and sends no telemetry. It
+goes through the proxy in `HTTPS_PROXY`, except for the hosts in `NO_PROXY`.
+
+If a private CA issued your data plane's certificate, give the provider that CA:
+
+```hcl
+provider "popsink" {
+  ca_certificate = file("${path.module}/corporate-ca.pem")
+}
+```
