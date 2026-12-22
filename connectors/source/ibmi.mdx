@@ -95,8 +95,7 @@ If the IBM i system is only reachable through a bastion host, see [Connecting th
 | **Poll Interval (ms)** | `2000` | How often the connector polls for new journal activity |
 | **Unicode Escape** | `false` | Apply Unicode escape handling for special characters in field names |
 | **Transaction Buffered** | `false` | Buffer transactions and emit changes only after commit, avoiding partial or uncommitted rows downstream |
-| **Incremental Load** | `false` | Legacy option, kept while the switch is still present in the form. Leave it disabled: snapshots run in blocking mode and are orchestrated by Popsink, with nothing required on the IBM i side. |
-| **CCSID of untagged (65535) text columns** | empty (automatic) | EBCDIC code page used to decode `CHAR` / `VARCHAR` columns tagged CCSID 65535. Required when the system CCSID (`QCCSID`) is itself 65535. See [Character encoding (CCSID)](#character-encoding-ccsid) |
+| **Language of untagged text** | Automatic | Language, and so EBCDIC code page, used to decode `CHAR` / `VARCHAR` columns tagged CCSID 65535. Pick it from the list, or type any EBCDIC CCSID. Required when the system CCSID (`QCCSID`) is itself 65535. See [Character encoding (CCSID)](#character-encoding-ccsid) |
 
 ### Character encoding (CCSID)
 
@@ -107,18 +106,47 @@ Db2 for i stores text in EBCDIC and tags each character column with a CCSID, the
 
 For 65535 columns, the connector first reads a sample of each one (up to 1,000 rows). A column whose values read as text is decoded as a string; a column whose values hold control bytes stays binary, so genuine binary data is never altered. The decision is kept: a restart never changes a column's type.
 
-The code page used for that decoding comes from the **CCSID of untagged (65535) text columns** field:
+The code page used for that decoding comes from the **Language of untagged text** field:
 
 | Field | System CCSID (`QCCSID`) | 65535 columns are decoded with |
 |---|---|---|
-| Empty | A real CCSID (e.g. 37) | The system CCSID's extended superset |
-| Empty | **65535** | Nothing: they **stay binary** |
-| Set (e.g. `37`) | Any | The CCSID entered |
+| **Automatic** | A real CCSID (e.g. 37) | The system CCSID's extended superset |
+| **Automatic** | **65535** | Nothing: they **stay binary** |
+| A language, or a typed CCSID | Any | That language's CCSID, or the CCSID typed |
 
-Set the field when the system CCSID is 65535, or when the application wrote its text in another code page than the system's. Common values: `37` (US, Canada), `273` (Germany, Austria), `284` (Spain, Latin America), `285` (United Kingdom), `297` (France), `1388` (Simplified Chinese, GBK). It applies to the whole source.
+Pick a language when the system CCSID is 65535, or when the application wrote its text in another language than the system's. It applies to the whole source. Each language uses the widest EBCDIC CCSID Popsink converts for it:
+
+| Language | CCSID | Same as |
+|---|---|---|
+| English (US, Canada) | 1140 | 37, with € |
+| English (UK) | 1146 | 285, with € |
+| French | 1147 | 297, with € |
+| German | 1141 | 273, with € |
+| Italian | 1144 | 280, with € |
+| Spanish | 1145 | 284, with € |
+| Western European (multilingual) | 1148 | 500, with € |
+| Central European | 1153 | 870, with € |
+| Turkish | 1155 | 1026, with € |
+| Greek | 4971 | 875, with € |
+| Cyrillic | 1154 | 1025, with € |
+| Arabic | 420 | |
+| Hebrew | 424 | |
+| Thai | 1160 | 838, with € |
+| Vietnamese | 1164 | 1130, with € |
+| Korean | 1364 | includes 933 |
+| Japanese | 1399 | includes 939 |
+| Japanese (Katakana) | 930 | |
+| Traditional Chinese | 1371 | includes 937 |
+| Simplified Chinese | 1388 | includes 935 |
+
+A euro variant reads its base CCSID's characters the same way, except one position, where `€` replaces the base character (`¤` in the Latin ones). To keep the base CCSID exactly, type it instead (for example `37`); a source that already sets a CCSID keeps it.
+
+<Note>
+On self-hosted deployments, the language list arrives with chart 2026.12.5. Earlier charts show a numeric **CCSID of untagged (65535) text columns** field that takes the same CCSIDs. Backfilling a table whose untagged columns are decoded as text also needs chart 2026.12.5 or later: earlier charts refuse such a table.
+</Note>
 
 <Tip>
-Validate the code page on a table holding accented characters or currency symbols before loading everything: the code pages above agree on unaccented letters, digits and spaces, but not on accented letters such as `ñ` or `é`, nor on some symbols.
+Validate the code page on a table holding accented characters or currency symbols before loading everything: the code pages of the Latin languages above agree on unaccented letters, digits and spaces, but not on accented letters such as `ñ` or `é`, nor on some symbols.
 </Tip>
 
 To see which columns are concerned, run on the IBM i:
