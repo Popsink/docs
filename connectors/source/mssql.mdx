@@ -18,7 +18,8 @@ The MSSQL Source Connector is a powerful and efficient solution designed to faci
 5. [Configuration](#configuration)
 6. [Creating a Dedicated Role](#creating-a-dedicated-role)
 7. [Enabling CDC](#enabling-cdc)
-8. [Housekeeping Scripts](#housekeeping-scripts)
+8. [Changing a Replicated Table](#changing-a-replicated-table)
+9. [Housekeeping Scripts](#housekeeping-scripts)
 
 ## Compatible versions
 
@@ -280,6 +281,65 @@ To enable CDC for your data, you need to do two things: 1) Enable CDC at the Dat
    CLOSE db_cursor;
    DEALLOCATE db_cursor;
    ```
+
+## Changing a Replicated Table
+
+A CDC capture instance keeps the column list it was created with. SQL Server allows two capture instances per table so that a column change can be picked up: a new instance is created with the new column list, the reader moves to it, then the old one is dropped.
+
+### Adding a Column
+
+Popsink switches the capture instance itself. You only run your `ALTER TABLE … ADD`.
+
+1. Within a minute of the `ALTER TABLE`, Popsink creates a second capture instance, named `<current instance>_popsink_<n>`. It captures the columns the current instance captures, plus the added ones. Its other settings (gating role, index, filegroup, net changes) are copied from the current instance.
+2. Popsink reads the old instance up to the point where the new one starts, then the new one only. No change is lost or read twice.
+3. Once the stream is past that point, Popsink drops the old instance. The stream pauses for a few seconds while it does.
+
+What you see meanwhile:
+
+- Changes written between your `ALTER TABLE` and the switch reach the target **without the new column's value**: the old instance did not capture it. Run a backfill of the table to load it. If a backfill already completed that table, run it with **Truncate history** (see your target's page).
+- Changes written after the switch carry the new column. A target that follows the source schema adds the column on its own: on [Snowflake](../target/snowflake#schema-evolution), to the changelog and to the dynamic table, with `NULL` in the rows written before the change.
+- A column left out of the capture on purpose (a `@captured_column_list` that omits it) stays out: Popsink only adds the columns an `ALTER TABLE … ADD` created.
+
+<Note>Creating and dropping a capture instance requires **db\_owner** on the database. If your Popsink user is not a member, Popsink cannot switch: the stream keeps running without the new column, and the connector reports that the column cannot be captured. Grant `db_owner`, or switch the capture instance yourself as below.</Note>
+
+### Switching the Capture Instance Yourself
+
+If your Popsink user is not `db_owner`, or you prefer to run the switch yourself, follow SQL Server's own procedure. Popsink moves to your new instance on its own. When you drop the old one, the connector restarts its reading once and carries on: no change is lost or read twice.
+
+1. Create the second capture instance with the new column list, under a name of your own:
+   ```sql
+   USE [{{your_database}}];
+   GO
+   EXEC sys.sp_cdc_enable_table
+       @source_schema = N'{{your_schema}}',
+       @source_name = N'{{your_table}}',
+       @capture_instance = N'{{your_schema}}_{{your_table}}_v2',
+       @role_name = N'cdc_role',
+       @captured_column_list = N'{{every column to capture, the new ones included}}';
+   GO
+   ```
+   Popsink leaves an instance it did not create alone: it neither creates its own nor drops yours.
+2. Wait until a change written **after** this step has reached your target with the new column. Popsink has then moved to the new instance.
+3. Drop the old instance:
+   ```sql
+   EXEC sys.sp_cdc_disable_table
+       @source_schema = N'{{your_schema}}',
+       @source_name = N'{{your_table}}',
+       @capture_instance = N'{{old_capture_instance}}';
+   GO
+   ```
+   <Warning>Dropping the old instance before step 2 loses the changes only it holds.</Warning>
+
+### Changing a Column's Type
+
+SQL Server applies an `ALTER TABLE … ALTER COLUMN` to the capture instance's change table too, but the stream keeps the type it read when the instance was created. A widened column, such as an `INT` turned `BIGINT`, would therefore keep streaming with its former type, and a value only the new type can hold would not arrive whole.
+
+Popsink handles it as it handles an added column: within a minute of the `ALTER COLUMN`, it creates a new capture instance with the same columns, moves to it, then drops the old one (see [Adding a Column](#adding-a-column)). Changes written after the switch carry the new type.
+
+- Changes written between your `ALTER COLUMN` and the switch are streamed with the former type. If they hold values only the new type can represent, run a backfill of the table, as for an added column.
+- A change of length only, such as `VARCHAR(50)` to `VARCHAR(200)`, streams unchanged values and needs no switch.
+- Your target may not follow a type change: see its page. Snowflake, for instance, never retypes an existing column.
+- Without `db_owner`, switch the capture instance yourself as [above](#switching-the-capture-instance-yourself), with the same column list.
 
 ## Housekeeping Scripts
 
