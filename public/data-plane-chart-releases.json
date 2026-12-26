@@ -1,14 +1,32 @@
 {
-  "updated_at": "2026-12-20T06:44:06Z",
+  "updated_at": "2026-12-26T06:44:42Z",
   "chart": "oci://ghcr.io/popsink/charts/data-plane",
   "releases": [
     {
+      "version": "2026.12.6",
+      "digest": "sha256:3681c16cc2e5b7de5b8a22ade3fd79e84e2e366c3433c7ce1f0fbab300af76bc",
+      "published_at": "2026-12-23T14:03:12Z",
+      "data_plane": "2026.12.23",
+      "broker": "1.0.0-alpha.20",
+      "kotatsu": "0.16.0",
+      "kora": "0.6.0"
+    },
+    {
+      "version": "2026.12.5",
+      "digest": "sha256:cb06f4e9a9efb7c1e6bea0da066feb08b0384fe11bf098b71a9262ae8ecc1433",
+      "published_at": "2026-12-22T09:28:11Z",
+      "data_plane": "2026.12.22",
+      "broker": "1.0.0-alpha.20",
+      "kotatsu": "0.16.0",
+      "kora": "0.6.0"
+    },
+    {
       "version": "2026.12.4",
-      "digest": "sha256:0ed939dc64c587a77163d7998099d4e65df44d1f079c0843b38bb7a12d2feef2",
-      "published_at": "2026-12-19T13:30:22Z",
+      "digest": "sha256:3c43c6a1fa19c116733aa5ae92a4a10335d7d285356364ea930a6c5588a4e2f8",
+      "published_at": "2026-12-21T20:17:00Z",
       "data_plane": "2026.12.19",
       "broker": "1.0.0-alpha.20",
-      "kotatsu": "0.12.1",
+      "kotatsu": "0.16.0",
       "kora": "0.6.0"
     },
     {
