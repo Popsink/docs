@@ -1,0 +1,27 @@
+---
+title: "v2026.12.6 23/12/2026"
+---
+
+---
+
+**Description**: Subscriptions - Subscribe all seeds every table of the source.
+
+### Changes
+
+- Subscriptions - Subscribe all seeds every table of the source (#7631).
+- Postgres backfill - its rows hash as the stream's, numerics too (#7473).
+- Rust sinks - Iceberg and Parquet no longer idle half of every second (#7608).
+- Oracle and SQL Server backfills - rows hash as the stream's (#7516).
+- Java workers - a boot that fails early names its cause (#7614).
+- Postgres target - a recast keeps one format per column (#7630).
+- Pipeline Monitoring - delivered count reads the target's real consumer group (#7609).
+- Workers - an unstamped Kafka record no longer roots its own trace (#7622).
+- Connector types - Terraform can refuse a wrong configuration at plan (#7644).
+- Postgres backfill - enum array and PostGIS tables load (#7652).
+- Mongo source - a missing change stream privilege fails the credentials check (#7613).
+- Connectors - a delete during a restart no longer leaves a worker running (#7653).
+- Alerts - drop or rewrite the banners that spare no support ticket (#7414).
+- SQL Server backfill - a table named with a hyphen loads (#7651).
+- Rust sinks - Iceberg and Parquet logs show what they are doing (#7660).
+- Serve schemas the released Terraform provider can check (DEV-1057) (#7629).
+- CP auth - connecting an IdP no longer demotes admins (#7672).

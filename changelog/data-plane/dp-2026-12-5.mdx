@@ -1,0 +1,37 @@
+---
+title: "v2026.12.5 22/12/2026"
+---
+
+---
+
+**Description**: [TESTS] Salesforce and BigQuery source pre-flight routes: error mapping under test.
+
+### Changes
+
+- [TESTS] Salesforce and BigQuery source pre-flight routes: error mapping under test (#7589).
+- [SQL] Count datamodels and subscriptions in SQL, not in Python (#7588).
+- Workers - one bad subscription no longer crash-loops a Python target (#7544).
+- IBM i source - new sources always escape column names (#7553).
+- Auth - An organization API key no longer creates environments it cannot keep (#7591).
+- [SEMANTIC] HTTP and TCP-probe helpers name the unit of their timeout (#7593).
+- Workers - a long-failing subscription no longer crashes a Python target (#7594).
+- [DOCSLIM] Pipeline read repository: drop comments that narrate the code below them (#7595).
+- Back end - a subscription change reaches a running pod without a relaunch (#7545).
+- [FRONT] Table pause/resume dialog: request and run flow moves into a composable (#7586).
+- Follow schema - a hashed field read from old values no longer lands in clear (#7601).
+- Config sync - a rolled-back environment shows in the CP admin (#7605).
+- Workers - a throughput benchmark, and what stops each worker family (#7610).
+- Subscriptions - a mapper row with no key is refused, not a 500 on read (#7604).
+- Connectors - an ungranted secret reaches the bell before a backfill fails (#7448).
+- Rust workers - a source column named error reaches Iceberg and Unity Catalog (#7606).
+- [DEV-1036] Chart - Kotatsu 0.16.0, the distroless image with no known CVE (#7600).
+- Error tables - refuse names Oracle cannot create (#7356).
+- Backfill - a slice retry resumes from its last durable part (#7351).
+- Subscriptions - refused records land in each subscription's own queue (#7621).
+- Backfill - MySQL, SQL Server, Db2 slices resume after a late failure (#7354).
+- Sources - a lost read position is recovered from the API (#7350).
+- Iceberg options - locked once saved, the real default version named (#7519).
+- IBM i source - pick the untagged text's language, not a CCSID number (#7531).
+- Sources - a purged read position stops the crash loop and names the cure (#7352).
+- Domains - Add members picks environment members on the control plane's page (#7518).
+- IBM i backfill - load untagged text the stream decodes, cut 2026.12.5 (#7636).
