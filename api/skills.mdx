@@ -209,6 +209,13 @@ repair, verification, and when to escalate. The first three:
 | `pending-changes` | A connector still running the configuration it started with after an edit. |
 | `all-tables-paused` | A source running nothing because every table is paused — with the gap that pause leaves. |
 
+The repair can depend on your data-plane release: a fix shipped in one
+release changes what is safe before it. The skill reads the release first
+(`GET /api/config/version`, on releases that serve it) and follows the
+runbook's branch for it; when the real fix is an upgrade, its report names
+the release to install. On an older instance it asks you for the APP VERSION
+of `helm list -n <namespace>`, and until it has one it never acts alone.
+
 A runbook is published `diagnose-only` until an automated evaluation has
 proven its repair on a real pipeline: it still proposes the repair and applies
 it on your yes, but never on the autonomy level alone.
