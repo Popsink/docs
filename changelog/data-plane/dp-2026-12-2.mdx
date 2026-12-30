@@ -1,0 +1,77 @@
+---
+title: "v2026.12.2 16/12/2026"
+---
+
+---
+
+**Description**: Kafka_to_jdbc - workers ship CVE-free drivers, Snowpipe 1.10.0.
+
+### Changes
+
+- Kafka_to_jdbc - workers ship CVE-free drivers, Snowpipe 1.10.0 (#7243).
+- Sources - the last five database sources ship on the G1 build (#7231).
+- Data-plane front - lighter names, texts-colour controls, aligned stream filters (#7106).
+- Kafka_to_jdbc - a table refused for good no longer stops its siblings (#7224).
+- Audit trail - deliver it to any target as monitoring.audit_log (#7234).
+- IBM i backfill - large keyless tables load despite a slow first row (#7261).
+- Kafka_to_jdbc - one partition book decides reads, pauses and commits (#7235).
+- CP billing - paying in Hyperline moves an org to its paid plan (#7259).
+- Shared tenant - a worker branch runs there, on its own image (#7249).
+- DP - Snowflake target missing a connection setting says why (#7263).
+- Add a slim data-plane-saas chart, published to GHCR (#7240).
+- Backfill - Snowflake slices no longer commit one at a time (#7271).
+- IBM i source - a cleared member can be sent as a truncate (#7269).
+- Backfill loaders - each slice logs whether the link caps its reader (#7274).
+- MySQL/MariaDB targets - a lock conflict no longer disables bulk until restart (#7268).
+- Auto add - added tables reach every configured target, backfilled (#7255).
+- Dlt worker - an OAuth2 source no longer fails the run at token expiry (#7264).
+- Credential checks - a timeout names the host, never an empty error (#7266).
+- Data model schema view keeps integers past 2^53 exactly (#7267).
+- Rust workers - a flat Avro topic is typed from its own fields (#7146).
+- IBM i source - catch up on up to four host connections (#7270).
+- DP plan quota - new pipeline work refused past the plan's limits (#7252).
+- Backfill - Snowflake loaders let the warehouse suspend between commit waves (#7277).
+- IBM i - source and backfill logs say how loaded the host is (#7278).
+- Less remote debug calls to ibmi and broker (in link checks + Timezone RPC) (#7284).
+- Python sinks - a quiet partition no longer hides the lag (#7285).
+- Worker - a Python worker that fails at startup says why (#7281).
+- In kafka_to_jdbc, tune concurrency + less frequent link check + bump versions (#7288).
+- CP front - API keys and Audit log become Organization page tabs (#7290).
+- [FRONT] Pipeline detail page: configuration export moves into a composable (#7300).
+- Workers - a row no error table holds stops the worker, never lost (#7132).
+- Subscription filter - a misspelled key is refused, never read as no filter (#7164).
+- [DOCSLIM] Front validation composables: drop the JSDoc that re-types the signature (#7305).
+- JDBC targets - no table stalls at start; GraalVM 25i images (#7306).
+- Private hosts - S3-compatible storage reachable from backend (#7314).
+- Salesforce source - a long full load resumes instead of restarting (#7302).
+- Backfill - auto-added tables load their history for MySQL→Snowflake and MongoDB (#7308).
+- Workers - four more paths stop dropping a row no error table holds (#7319).
+- Workers - a heartbeat's reported state reaches popsink-events (#7322).
+- DP - The bell and the Dashboard show real alerts (2/2) (#6989).
+- DP - The bell warns of outdated worker images and idle sources (#6992).
+- Auto-add - every table it adds, skips or drops shows in Monitoring (#7307).
+- Private hosts - connectors verify TLS on the host's real name (#7318).
+- Iceberg target - Polaris at its defaults passes the REST pre-flight (#7331).
+- Private hosts - DLT REST sources sampled and tested from the backend (#7325).
+- Backfill loaders - built and tested apart from streaming (#7324).
+- Java connectors - backfill no longer builds from streaming (#7337).
+- HubSpot target - a backlog catches up in batches through rate limits (#7359).
+- Back end - a flat Avro topic with op and an after record keeps its own columns (#7158).
+- Chart - Kotatsu reads the bucket with the broker's own identity (#7343).
+- Mapper - a cast written as null is now counted and logged (#7373).
+- BigQuery backfill - load dates into tables the stream typed as text (#7347).
+- A key is judged on an envelope whose row columns are named like envelope fields (#7169).
+- Backfill loaders - IBM i timestamps exact in Unity Catalog, destination shared (#7360).
+- Backfill - shared hasher and IBM i reader, ready for a PostgreSQL loader (#7362).
+- Backfill - Oracle tables with an excluded LOB load their history (#7387).
+- Backfill loaders - Db2 LUW source for Unity Catalog (#7375).
+- Smt (Java) - a cast a nullable column swallows is counted and logged (#7390).
+- Backfill - load a Db2 LUW table's history into Unity Catalog (#7389).
+- Backfill loaders - IBM i history loads into PostgreSQL beside its stream (#7368).
+- CP - Organization page groups its settings in tabs, API keys back in the menu (#7339).
+- Backfill - an IBM i table's history loads into PostgreSQL (#7392).
+- DP - Pipeline saves apply the target's table-name rule (#7400).
+- Monitoring tab - a failure back after its recovery is a new row (#7395).
+- JDBC targets - the pre-flight checks the schema the worker writes into (#7394).
+- Java workers - one popsink_connect/ tree the IDE opens whole (#7401).
+- Release cut - data-plane 2026.12.16, chart 2026.12.2, control-plane 2026.12.16 (#7420).
