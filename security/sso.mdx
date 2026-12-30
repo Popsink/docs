@@ -22,7 +22,7 @@ DNS record takes to propagate.
 
 On top of an SSO connection, you can turn on **SCIM provisioning**. Your IdP
 then creates, updates and deactivates Popsink users for you, and your IdP
-groups set their organization role. See [SCIM provisioning](#scim-provisioning).
+groups can set their organization role. See [SCIM provisioning](#scim-provisioning).
 
 ## How it works
 
@@ -381,9 +381,9 @@ Popsink.
   organization yet. They are offered to create one.
 - **Roles are managed in Popsink.** Organizations have `admin` and `user`
   roles, and environments have `admin`, `user` and `reader`. With SSO alone,
-  IdP groups aren't mapped to Popsink roles. To drive membership and
-  organization roles from your IdP, turn on
-  [SCIM provisioning](#scim-provisioning).
+  IdP groups aren't mapped to Popsink roles. To drive membership from your
+  IdP, turn on [SCIM provisioning](#scim-provisioning). Organization roles also
+  need a [group mapping](#group-to-role-mapping).
 
 ### Removing access
 
@@ -405,12 +405,13 @@ manages the Popsink users for you:
 - **Changing** their name or email in your IdP updates it in Popsink.
 - **Deactivating or unassigning** them in your IdP removes their access to
   Popsink and **signs them out everywhere**, at once.
-- **IdP groups** set their organization role (`admin` or `user`).
+- **IdP groups** can set their organization role (`admin` or `user`), once
+  Popsink has set up the mapping with you.
 
 <Note>
 SCIM sits on top of an SSO connection: set up [SSO](#set-up-sso) first. SCIM
-is included in the SSO/SCIM add-on, but it isn't self-serve yet: it is turned on
-with the Popsink team. Each SCIM connection is linked to **one** Popsink
+is included in the SSO/SCIM add-on, and an organization admin turns it on in
+**Organization → Security**. Each SCIM connection is linked to **one** Popsink
 organization.
 </Note>
 
@@ -426,37 +427,42 @@ organization.
 ### Set up SCIM
 
 <Steps>
-  <Step title="Request SCIM for your SSO connection">
-    Email [support@popsink.com](mailto:support@popsink.com) with your Popsink
-    organization name and the IdP groups you want to map to the organization
-    `admin` role, if any.
+  <Step title="Turn on SCIM in the console">
+    Go to **Organization → Security**. Under **User provisioning (SCIM)**,
+    click **Turn on**. The console shows:
 
-    We turn on SCIM for your connection and send you, over a secure channel:
-
-    - the **SCIM endpoint URL** (also called the base URL or tenant URL),
-    - a **bearer token**.
+    - the **SCIM base URL** (your IdP may call it the endpoint URL or tenant
+      URL),
+    - a **bearer token**, shown **once**. Copy it before you click **Done**.
 
     <Warning>
     The bearer token lets anyone who holds it create and remove users in
-    your organization. Store it in your IdP only. If it leaks, ask us to
-    rotate it.
+    your organization. Store it in your IdP only. If you lose it or it leaks,
+    [rotate it](#rotate-the-token-or-turn-off-scim).
     </Warning>
   </Step>
 
   <Step title="Configure provisioning in your IdP">
-    Enter the endpoint URL and the token in the application you created for
+    Enter the base URL and the token in the application you created for
     SSO. The steps for each IdP are below.
   </Step>
 
-  <Step title="Assign users and groups">
-    Assign the users and groups who should have access to Popsink. Your IdP
-    pushes them on its next provisioning cycle. Most IdPs also let you
-    provision one user on demand to test.
+  <Step title="Test with a pilot group">
+    Assign one small group first, and provision one user on demand if your IdP
+    allows it. Check in **Members**, in the console's sidebar, that they appear
+    with the right role.
   </Step>
 
-  <Step title="Map groups to roles">
-    Once your groups have synced at least once, we map them to Popsink
-    organization roles with you. See [Group to role mapping](#group-to-role-mapping).
+  <Step title="Assign everyone else">
+    Assign the other users and groups who should have access to Popsink,
+    **including the admins who sign in through SSO**. Your IdP pushes them on
+    its next provisioning cycle.
+  </Step>
+
+  <Step title="Map groups to roles (optional)">
+    Until a mapping is set up, new users join with the `user` role and you
+    change roles in the console. To drive roles from your IdP groups, see
+    [Group to role mapping](#group-to-role-mapping).
   </Step>
 </Steps>
 
@@ -465,7 +471,7 @@ organization.
     1. Open the enterprise application you created for SSO, then go to
        **Provisioning**.
     2. Set **Provisioning Mode** to **Automatic**.
-    3. Under **Admin Credentials**, paste the SCIM endpoint URL into **Tenant
+    3. Under **Admin Credentials**, paste the SCIM base URL into **Tenant
        URL** and the bearer token into **Secret Token**. Click **Test
        Connection**, then **Save**.
     4. Under **Mappings**, check that these attributes are mapped:
@@ -479,7 +485,7 @@ organization.
     1. Open the app integration you created for SSO. On the **General** tab,
        edit **App Settings** and select **SCIM** as the provisioning method.
     2. On the **Provisioning** tab, open **Integration** and fill in:
-       - **SCIM connector base URL**: the SCIM endpoint URL,
+       - **SCIM connector base URL**: the SCIM base URL,
        - **Unique identifier field for users**: `userName`,
        - **Supported provisioning actions**: *Push New Users*, *Push Profile
          Updates* and *Push Groups*,
@@ -493,6 +499,19 @@ organization.
     6. To use groups for roles, add them on the **Push Groups** tab.
   </Tab>
 </Tabs>
+
+### Rotate the token or turn off SCIM
+
+Both are in the **⋮** menu next to **User provisioning (SCIM)**, in
+**Organization → Security**:
+
+- **Rotate token** issues a new token, shown once. The previous one stops
+  working within 10 minutes, and your IdP can't provision anyone until you
+  paste the new one.
+- **Turn off** stops your IdP from creating, updating and removing Popsink
+  users. Changes made in your IdP while SCIM is off aren't applied later.
+
+**Setup guide**, in the same menu, shows the base URL again, but never the token.
 
 ### Attributes
 
@@ -521,10 +540,32 @@ pushed yet can't sign in. Wait for the next provisioning cycle, or provision
 them on demand.
 </Warning>
 
+### Keep a break-glass admin
+
+If your IdP or its provisioning breaks, you need an admin who doesn't depend on
+it. Keep at least one organization admin whose email is on a domain **outside**
+your SSO connection. They keep signing in with their email and password. Don't
+assign them to the Popsink application in your IdP: SCIM would then manage them
+too.
+
 ### Group to role mapping
 
 Groups pushed by your IdP can be mapped to the **organization** roles of the
-organization linked to the connection:
+organization linked to the connection. This isn't self-serve: once your groups
+have synced at least once, email [support@popsink.com](mailto:support@popsink.com)
+with your organization name and the groups to map to `admin`.
+
+Without a mapping, members keep the role they have, new users join as `user`,
+and you change roles in the console.
+
+<Warning>
+Once a mapping is active, roles follow your IdP. An existing admin who is in no
+group mapped to `admin` **becomes a `user`**. Add your admins to that group
+before you ask for the mapping. The last admin of an organization is never
+demoted.
+</Warning>
+
+With a mapping:
 
 - Mappings are **ordered**. If a user belongs to several mapped groups, the
   first mapping in the list wins. Put the `admin` mapping first.
@@ -551,14 +592,21 @@ deletes them:
 - Their Popsink account is kept but can't sign in, and the resources they
   created (pipelines, connectors, environments) are left untouched.
 
-If you reactivate the user in your IdP, they get their organization role back
-through your group mapping. Environment access must be granted again.
+If you reactivate the user in your IdP, they get their organization role back:
+the one your group mapping gives them or, without a mapping, the one they had
+when they were deactivated. Environment access must be granted again.
 
 <Tip>
 Turning SCIM off doesn't remove anyone: users and roles stay as they are, and
 you manage them again from the Popsink console. To remove users in bulk,
 deactivate them in your IdP **before** turning SCIM off.
 </Tip>
+
+### Track access changes
+
+The members your IdP adds or removes, and the roles it changes, are recorded in
+**Organization → Audit log**, under the actor
+`identity-provider (directory sync)`.
 
 ## Self-hosted data planes
 
@@ -651,7 +699,8 @@ for the full flow and the break-glass local account.
 
   <Accordion title="My IdP reports 401 Unauthorized on provisioning (SCIM)">
     The bearer token is wrong or has been rotated. Paste the token again with
-    no surrounding spaces, or ask us for a new one.
+    no surrounding spaces. If you no longer have it, [rotate
+    it](#rotate-the-token-or-turn-off-scim) in **Organization → Security**.
   </Accordion>
 
   <Accordion title="I can't change a member's role in the console">
