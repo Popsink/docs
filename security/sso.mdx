@@ -381,9 +381,9 @@ Popsink.
   organization yet. They are offered to create one.
 - **Roles are managed in Popsink.** Organizations have `admin` and `user`
   roles, and environments have `admin`, `user` and `reader`. With SSO alone,
-  IdP groups aren't mapped to Popsink roles. To drive membership and
-  organization roles from your IdP, turn on
-  [SCIM provisioning](#scim-provisioning).
+  IdP groups aren't mapped to Popsink roles. To drive membership from your
+  IdP, turn on [SCIM provisioning](#scim-provisioning). Organization roles also
+  need a [group mapping](#group-to-role-mapping).
 
 ### Removing access
 
@@ -449,8 +449,8 @@ organization.
 
   <Step title="Test with a pilot group">
     Assign one small group first, and provision one user on demand if your IdP
-    allows it. Check in **Organization → Members** that they appear with the
-    right role.
+    allows it. Check in **Members**, in the console's sidebar, that they appear
+    with the right role.
   </Step>
 
   <Step title="Assign everyone else">
@@ -544,8 +544,9 @@ them on demand.
 
 If your IdP or its provisioning breaks, you need an admin who doesn't depend on
 it. Keep at least one organization admin whose email is on a domain **outside**
-your SSO connection. They keep signing in with their email and password, and
-SCIM doesn't manage them.
+your SSO connection. They keep signing in with their email and password. Don't
+assign them to the Popsink application in your IdP: SCIM would then manage them
+too.
 
 ### Group to role mapping
 
