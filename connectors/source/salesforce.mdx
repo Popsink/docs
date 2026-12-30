@@ -2,21 +2,22 @@
 title: Salesforce Source
 ---
 
-The Salesforce Source Connector integrates with Salesforce, a leading cloud-based Customer Relationship Management (CRM) platform. Salesforce offers a comprehensive suite of applications for sales, customer service, marketing automation, analytics, and application development. This connector enables real-time extraction and streaming of data from various Salesforce objects, including accounts, contacts, leads, opportunities, custom objects, and more. It supports both bulk and incremental data synchronization, allowing for efficient data transfer and up-to-date information flows. The Salesforce connector is particularly valuable for organizations looking to centralize their customer data, perform advanced analytics, create 360-degree customer views, or integrate Salesforce data with other business systems. It enables data-driven decision making across departments by making Salesforce data readily available for business intelligence, machine learning, and other data processing pipelines.
+The Salesforce Source Connector integrates with Salesforce, a leading cloud-based Customer Relationship Management (CRM) platform. Salesforce offers a comprehensive suite of applications for sales, customer service, marketing automation, analytics, and application development. This connector loads each selected object in full (accounts, contacts, leads, opportunities, custom objects, and more), then polls it every 10 minutes for new and changed records. Deleted records are not replicated. The Salesforce connector is particularly valuable for organizations looking to centralize their customer data, perform advanced analytics, create 360-degree customer views, or integrate Salesforce data with other business systems. It enables data-driven decision making across departments by making Salesforce data readily available for business intelligence, machine learning, and other data processing pipelines.
 
 ## Compatible versions
 
 | | |
 |---|---|
 | **Salesforce** | Any edition with API access — Enterprise, Unlimited, Performance, Developer (Professional requires the API add-on) |
-| **APIs** | REST API and Bulk API 2.0, plus PushTopic for streaming |
-| **Authentication** | OAuth 2.0 connected app |
+| **APIs** | REST API: SOQL queries, polled every 10 minutes |
+| **Authentication** | OAuth 2.0 Client Credentials Flow, through an External Client App with a run-as user |
 
 <Note>Salesforce retires older API versions roughly every three years; the connector targets a current version and is rolled forward as part of connector upgrades.</Note>
 
 ## Permissions
 
+Give the External Client App's run-as user these permissions:
+
 - To display objects
 - To display attributes of objects
 - To list and get records
-- To list, read and create PushTopic
